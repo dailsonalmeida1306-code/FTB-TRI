@@ -90,6 +90,10 @@ jobs:
               printf '%s' "$html" | grep -q 'id="personalLoginForm"'
               printf '%s' "$html" | grep -q 'id="personalSetupForm"'
               grep -q 'admin_password_login' /tmp/ftb-public-results.js
+              printf '%s' "$html" | grep -q 'id="privateHistoryFTB" hidden'
+              grep -q 'function prizeVisibilityFTB' /tmp/ftb-public-results.js
+              grep -q 'LIBERAR GANHADOR PARA OUTRO SORTEIO' /tmp/ftb-public-results.js
+              grep -q 'EXCLUIR SORTEIO' /tmp/ftb-public-results.js
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
