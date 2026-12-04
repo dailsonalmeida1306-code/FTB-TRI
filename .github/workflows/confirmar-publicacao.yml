@@ -24,6 +24,16 @@ jobs:
               curl -fsS --max-time 10 "$SITE/" >/dev/null
               curl -fsS --max-time 10 "$SITE/app.js" >/dev/null
               curl -fsS --max-time 10 "$SITE/community.js" >/dev/null
+              html=$(curl -fsS --max-time 10 "$SITE/?commit=$EXPECTED")
+              for n in 01 02 03 04 05 06 07 08; do
+                printf '%s' "$html" | grep -q "fotos/ftb-$n.webp?v="
+                curl -fsS --max-time 15 "$SITE/fotos/ftb-$n.webp" >/dev/null
+              done
+              curl -fsS --max-time 10 "$SITE/manifest.webmanifest" | jq -e '.short_name == "FTB TRI" and (.icons | length >= 2)' >/dev/null
+              for size in 180 192 512; do
+                curl -fsS --max-time 10 "$SITE/icons/ftb-$size.png" > "/tmp/ftb-$size.png"
+                file "/tmp/ftb-$size.png" | grep -q "$size x $size"
+              done
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
