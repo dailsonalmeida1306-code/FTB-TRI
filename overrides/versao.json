@@ -1,6 +1,1 @@
-{
-  "app": "FTB TRI",
-  "versao": "2026-12-04-fotos-oficiais",
-  "interface": "Área do Atleta aprovada",
-  "publicacao": "github-netlify"
-}
+{"app":"FTB TRI","versao":"2026-12-04-sorteio-cadastro","interface":"Sorteio por cadastro, QR opcional","publicacao":"github-netlify"}

@@ -1,0 +1,21 @@
+const fs=require('fs');
+const root=process.argv[2]||'site';
+function edit(file,changes){const path=root+'/'+file;let src=fs.readFileSync(path,'utf8');for(const [a,b] of changes){if(!src.includes(a))throw new Error('Trecho não encontrado em '+file+': '+a);src=src.replace(a,b);}fs.writeFileSync(path,src);}
+edit('app.js',[
+["$('ticket').hidden=!p.ticket;$('myNum').textContent=p.ticket?fmt(p.ticket):'';$('presenceText').textContent=p.ticket?'Presença confirmada!':qr?'Confirme sua presença pelo QR Code do evento.':'Escaneie o QR Code no local do evento.';","$('ticket').hidden=!p.raffleTicket;$('myNum').textContent=p.raffleTicket?fmt(p.raffleTicket):'';$('presenceText').textContent=qr&&!p.ticket?'Você já participa do sorteio. Confirme sua presença se desejar.':p.ticket?'Presença confirmada! Você está participando do sorteio.':'Você já está participando dos sorteios!';"],
+["const avail=people.filter(p=>p.ticket&&!winners.some(w=>String(w.ticket)===String(p.ticket)));","const avail=people.filter(p=>p.raffle_ticket&&!winners.some(w=>String(w.ticket)===String(p.raffle_ticket)));"],
+["people.map(p=>[p.name,p.ticket?fmt(p.ticket):'Cadastrado'])","people.map(p=>[p.name,fmt(p.raffle_ticket)+(p.ticket?' · Presente':'')])"],
+["const present=people.filter(p=>p.ticket).length;\n $('hint').textContent=present<2?`Aguardando ${2-present} presença(s) para liberar o sorteio.`:avail.length?`Sorteio liberado · ${avail.length} participante(s) ainda não premiado(s).`: 'Todos os participantes presentes já foram premiados.';","const registered=people.length;\n $('hint').textContent=registered<2?`Aguardando ${2-registered} cadastro(s) para liberar o sorteio.`:avail.length?`Sorteio liberado · ${avail.length} participante(s) ainda não premiado(s).`: 'Todos os participantes cadastrados já foram premiados.';"],
+["async function refresh(){","async function loadTicket(){if(!profile?.token||profile.event!==event?.id||profile.raffleTicket)return;try{const t=await api('my_ticket',{event:event.id,token:profile.token});profile.raffleTicket=t.ticket;write('ftb-athlete-live-v1',profile)}catch(e){notice('Número da sorte indisponível. Atualize a página.')}}\nasync function refresh(){"],
+["if(!event)throw Error('Nenhum evento disponível.');const w=await api('winners'","if(!event)throw Error('Nenhum evento disponível.');await loadTicket();const w=await api('winners'"],
+["$('form').reset();notice('Cadastro confirmado!')","$('form').reset();notice('Cadastro confirmado!');await loadTicket()"],
+["profile.ticket=r.ticket;write(","profile.ticket=r.ticket;profile.raffleTicket=r.ticket;write("],
+["const present=people.filter(p=>p.ticket).length;\n const available=people.filter(p=>p.ticket&&!winners.some(w=>String(w.ticket)===String(p.ticket))).length;","const registered=people.length;\n const available=people.filter(p=>p.raffle_ticket&&!winners.some(w=>String(w.ticket)===String(p.raffle_ticket))).length;"],
+["active&&present>=2&&available","active&&registered>=2&&available"],
+["busy||spinning||present<2||!available","busy||spinning||registered<2||!available"]
+]);
+edit('index.html',[
+['app.js?v=5','app.js?v=7'],
+['<b>02</b><span>Presença</span>','<b>02</b><span>Nº da sorte</span>'],
+['Preencha os dados abaixo para participar do evento.','Preencha os dados abaixo para participar do evento e dos sorteios.']
+]);
