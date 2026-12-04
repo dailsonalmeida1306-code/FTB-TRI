@@ -64,6 +64,10 @@ jobs:
               node --check /tmp/ftb-profile-menu.js
               grep -q 'profileMenu27' /tmp/ftb-profile-menu.js
               grep -q 'body:not(\[data-adm=yes\]) #adminProfile27' /tmp/athlete2027.css
+              curl -fsS --max-time 10 "$SITE/?admin=1&commit=$EXPECTED" > /tmp/ftb-admin-entry.html
+              grep -q 'id="retryAccessFTB"' /tmp/ftb-admin-entry.html
+              grep -q 'id="deviceStatusFTB"' /tmp/ftb-admin-entry.html
+              grep -q 'Acesso reconhecido. Não foi possível carregar' /tmp/ftb-public-results.js
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
