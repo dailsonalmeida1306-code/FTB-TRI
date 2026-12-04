@@ -25,10 +25,20 @@ jobs:
               curl -fsS --max-time 10 "$SITE/app.js" >/dev/null
               curl -fsS --max-time 10 "$SITE/community.js" >/dev/null
               html=$(curl -fsS --max-time 10 "$SITE/?commit=$EXPECTED")
-              for n in 01 02 03 04 05 06 07 08; do
-                printf '%s' "$html" | grep -q "fotos/ftb-$n.webp?v="
-                curl -fsS --max-time 15 "$SITE/fotos/ftb-$n.webp" >/dev/null
+              for n in 01 02 03 04 05 06 07 08 09 10; do
+                printf '%s' "$html" | grep -q "fotos/ftb-nova-$n.webp?v="
+                curl -fsS --max-time 15 "$SITE/fotos/ftb-nova-$n.webp" > "/tmp/ftb-nova-$n.webp"
               done
+              echo "3771b8043eff9de8a27bbe7fe8d8f9ca8cb1b7235e66b069695b2069321b3667  /tmp/ftb-nova-01.webp" | sha256sum -c -
+              echo "6617c27b0947bd4dd85ad4f223d47cd17b93fb2b2f3ae9a3f35decb755a7b38d  /tmp/ftb-nova-02.webp" | sha256sum -c -
+              echo "9e856f3092a54bc722a01dc3c2ba777e8056936bee8812e311b4299bb36da931  /tmp/ftb-nova-03.webp" | sha256sum -c -
+              echo "ae3c23c5fe029d16761164caa939e540298d7897846383722dd888b715824427  /tmp/ftb-nova-04.webp" | sha256sum -c -
+              echo "be87b0d7944f40b710dd580ee1a55fc7fa3b8bbc8c409358654858a64aac48e9  /tmp/ftb-nova-05.webp" | sha256sum -c -
+              echo "7fd23254e605fe3e3b446d4e43bac1e1b6e684352228c00aaf66c38b54b014eb  /tmp/ftb-nova-06.webp" | sha256sum -c -
+              echo "e643fd6eb609e794c299fb1eddc2054ca8463290c2d41c87b5c84649db0a8055  /tmp/ftb-nova-07.webp" | sha256sum -c -
+              echo "7044c4feed052cc06dd28f19203275602995304e345135dde166809483d0e44a  /tmp/ftb-nova-08.webp" | sha256sum -c -
+              echo "d4f151c82231ce7e2bd864aeff7f6b1e6092addcc854fc2ba4250d19fd1906e5  /tmp/ftb-nova-09.webp" | sha256sum -c -
+              echo "69ab914c723ca438262b7463c74b5ad7ce7cda96e8fb026e1270746666d9b83c  /tmp/ftb-nova-10.webp" | sha256sum -c -
               curl -fsS --max-time 10 "$SITE/manifest.webmanifest" | jq -e '.short_name == "FTB TRI" and (.icons | length >= 2)' >/dev/null
               for size in 180 192 512; do
                 curl -fsS --max-time 10 "$SITE/icons/ftb-$size.png" > "/tmp/ftb-$size.png"
