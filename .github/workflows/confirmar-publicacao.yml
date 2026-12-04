@@ -47,6 +47,12 @@ jobs:
               printf '%s' "$html" | grep -q "name=\"ftb-build\" content=\"$EXPECTED\""
               curl -fsS --max-time 10 "$SITE/app.js?commit=$EXPECTED" | grep -q "function checkVersion()"
               curl -fsSI --max-time 10 "$SITE/" | tr -d '\r' | grep -i "content-security-policy:" | grep -Fq "connect-src 'self'"
+              printf '%s' "$html" | grep -q 'data-design="2027"'
+              printf '%s' "$html" | grep -q 'id="communityGallery"'
+              curl -fsS --max-time 10 "$SITE/athlete2027.js" > /tmp/athlete2027.js
+              node --check /tmp/athlete2027.js
+              curl -fsS --max-time 10 "$SITE/athlete2027.css" > /tmp/athlete2027.css
+              grep -q 'member27' /tmp/athlete2027.css
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
