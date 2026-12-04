@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export COMMIT_REF="${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD)}"
 [[ "$COMMIT_REF" =~ ^[a-f0-9]{40}$ ]]
 rm -rf site
-mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && unzip -oq FTB_TRI_Galeria_Nova_10_fotos.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && node scripts/raffle.cjs site && node scripts/gallery-install.cjs site && python3 scripts/icons.py site && node scripts/auto-sync.cjs site && node scripts/athlete2027.cjs site && node scripts/public-results.cjs site && node scripts/admin-entry.cjs site && node scripts/device-storage.cjs site && node scripts/personal-login.cjs site && node scripts/draw-management.cjs site && node --check site/athlete2027.js && node --check site/app.js && node --check site/community.js && test -s site/index.html && test -s site/style.css && node scripts/version.cjs site
+mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && unzip -oq FTB_TRI_Galeria_Nova_10_fotos.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && node scripts/raffle.cjs site && node scripts/gallery-install.cjs site && python3 scripts/icons.py site && node scripts/auto-sync.cjs site && node scripts/athlete2027.cjs site && node scripts/public-results.cjs site && node scripts/admin-entry.cjs site && node scripts/device-storage.cjs site && node scripts/personal-login.cjs site && node scripts/draw-management.cjs site && node scripts/admin-view.cjs site && node --check site/athlete2027.js && node --check site/app.js && node --check site/community.js && test -s site/index.html && test -s site/style.css && node scripts/version.cjs site
 # Cloudflare Pages reads static response headers from the published directory.
 python3 - <<'PY'
 from pathlib import Path

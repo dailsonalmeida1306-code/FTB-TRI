@@ -1,0 +1,23 @@
+const fs=require('node:fs');
+const root=process.argv[2]||'site';
+const edit=(name,fn)=>{const file=root+'/'+name;fs.writeFileSync(file,fn(fs.readFileSync(file,'utf8')))};
+const replace=(s,a,b)=>{if(!s.includes(a))throw Error('Trecho não localizado: '+a);return s.replace(a,b)};
+edit('app.js',s=>{
+ s=replace(s,'const qr=new URLSearchParams(location.search).get(\'qr\');','let adminDrawModeFTB=false;\nconst qr=new URLSearchParams(location.search).get(\'qr\');');
+ s=replace(s,'function show(','function showInternalFTB(');
+ s=replace(s,'const active=!!admin?.approved, p=profile','const active=isAdminViewFTB(), p=profile');
+ s=replace(s,"document.body.dataset.adm=active?'yes':'no';","document.body.dataset.authorized=admin?.approved?'yes':'no';document.body.dataset.adm=active?'yes':'no';");
+ s=replace(s,'function renderArchived(){const panel=$(\'archivedPanel\');const active=!!admin?.approved&&!!details;','function renderArchived(){const panel=$(\'archivedPanel\');const active=isAdminViewFTB()&&!!details;');
+ const start=s.indexOf('function renderPrizeCards(){');
+ if(start<0)throw Error('Função de cartões não localizada');
+ const tail=s.slice(start);
+ const m=tail.match(/const active\s*=\s*!!admin\?\.approved(?:\s*&&\s*!{0,2}details)?/);
+ if(!m||m.index>1500)throw Error('Controle administrativo dos cartões não localizado');
+ s=s.slice(0,start)+tail.replace(m[0],'const active=isAdminViewFTB()&&!!details');
+ s+='\nfunction isAdminViewFTB(){return !!admin?.approved&&(page===\'admin\'||(page===\'draw\'&&adminDrawModeFTB))}\nfunction show(next,...args){adminDrawModeFTB=false;return showInternalFTB(next,...args)}\n$(\'openAdminDrawFTB\').onclick=()=>{if(!admin?.approved||busy||spinning)return;adminDrawModeFTB=true;showInternalFTB(\'draw\');run(refresh)()};\n';
+ return s;
+});
+edit('index.html',s=>replace(s,'<button class="primary wide" id="adminBack">','<button type="button" class="primary wide" id="openAdminDrawFTB">GERENCIAR SORTEIOS</button><button class="primary wide" id="adminBack">'));
+edit('athlete2027.js',s=>replace(s,"admin?.approved&&document.body.dataset.adm==='yes'","admin?.approved&&document.body.dataset.authorized==='yes'"));
+edit('athlete2027.css',s=>replace(s,'body:not([data-adm=yes]) #adminProfile27','body:not([data-authorized=yes]) #adminProfile27'));
+edit('style.css',s=>s+'\nbody:not([data-adm=yes]) #openAdminDrawFTB{display:none!important}\n');
