@@ -34,6 +34,9 @@ jobs:
                 curl -fsS --max-time 10 "$SITE/icons/ftb-$size.png" > "/tmp/ftb-$size.png"
                 file "/tmp/ftb-$size.png" | grep -q "$size x $size"
               done
+              printf '%s' "$html" | grep -q "name=\"ftb-build\" content=\"$EXPECTED\""
+              curl -fsS --max-time 10 "$SITE/app.js?commit=$EXPECTED" | grep -q "function checkVersion()"
+              curl -fsSI --max-time 10 "$SITE/" | tr -d '\r' | grep -i "content-security-policy:" | grep -Fq "connect-src 'self'"
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
