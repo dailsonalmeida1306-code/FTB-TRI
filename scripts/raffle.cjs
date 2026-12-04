@@ -19,3 +19,13 @@ edit('index.html',[
 ['<b>02</b><span>Presença</span>','<b>02</b><span>Nº da sorte</span>'],
 ['Preencha os dados abaixo para participar do evento.','Preencha os dados abaixo para participar do evento e dos sorteios.']
 ]);
+
+
+edit('community.js',[
+ ["photos.slice(0,5).forEach(([file,alt],i)=>{","const featured=[1,4,2,0,3];\n featured.map(i=>photos[i]).forEach(([file,alt],i)=>{"],
+ ["[5,6,1,7,3,0].forEach(i=>","[7,5,2,6,4,0,3,1].forEach(i=>"]
+]);
+edit('index.html',[
+ ['src="fotos/ftb-01.webp" alt="Registro noturno da comunidade FTB"','src="fotos/ftb-02.webp" alt="Atleta e equipe reunida em evento noturno"'],
+ ['community.js?v=6','community.js?v=7']
+]);
