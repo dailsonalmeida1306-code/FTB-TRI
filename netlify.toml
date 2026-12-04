@@ -1,2 +1,3 @@
 [build]
-  publish = "."
+  command = "mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && test -s site/index.html && test -s site/app.js && test -s site/style.css"
+  publish = "site"
