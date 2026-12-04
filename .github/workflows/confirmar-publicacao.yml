@@ -13,6 +13,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Baixar código para validar compilação
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Reproduzir compilação do Netlify
+        env:
+          COMMIT_REF: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import subprocess,tomllib
+          with open('netlify.toml','rb') as f:
+              command=tomllib.load(f)['build']['command']
+          subprocess.run(['bash','-ex','-c',command],check=True)
+          PY
+          node --check site/app.js
+          node --check site/athlete2027.js
+          grep -q 'id="personalLoginForm"' site/index.html
+          grep -q 'id="personalSetupForm"' site/index.html
       - name: Confirmar versão no endereço oficial
         env:
           SITE: https://illustrious-fudge-cef3e3.netlify.app
