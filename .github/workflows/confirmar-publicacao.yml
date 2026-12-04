@@ -59,6 +59,11 @@ jobs:
               grep -q 'PUBLICAR RESULTADO PARA ATLETAS' /tmp/ftb-public-results.js
               printf '%s' "$html" > /tmp/ftb-order.html
               python3 -c 'from pathlib import Path; s=Path("/tmp/ftb-order.html").read_text(); assert s.index("class=\"ath-event\"") < s.index("id=\"communityGallery\"") < s.index("class=\"panel ath-profile member27\"") < s.index("class=\"shortcuts27\"")'
+              printf '%s' "$html" | grep -q 'id="adminProfile27" hidden'
+              curl -fsS --max-time 10 "$SITE/athlete2027.js?commit=$EXPECTED" > /tmp/ftb-profile-menu.js
+              node --check /tmp/ftb-profile-menu.js
+              grep -q 'profileMenu27' /tmp/ftb-profile-menu.js
+              grep -q 'body:not(\[data-adm=yes\]) #adminProfile27' /tmp/athlete2027.css
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
