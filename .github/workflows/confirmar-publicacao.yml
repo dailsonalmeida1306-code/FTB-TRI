@@ -71,6 +71,9 @@ jobs:
               grep -Fq 'async function restoreDevice()' /tmp/ftb-public-results.js
               grep -Fq 'await restoreDevice()' /tmp/ftb-public-results.js
               grep -Fq 'await saveDevice(null)' /tmp/ftb-public-results.js
+              printf '%s' "$html" | grep -q 'id="personalLoginForm"'
+              printf '%s' "$html" | grep -q 'id="personalSetupForm"'
+              grep -q 'admin_password_login' /tmp/ftb-public-results.js
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
