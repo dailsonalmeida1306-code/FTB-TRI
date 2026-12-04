@@ -29,3 +29,13 @@ edit('index.html',[
  ['src="fotos/ftb-01.webp" alt="Registro noturno da comunidade FTB"','src="fotos/ftb-02.webp" alt="Atleta e equipe reunida em evento noturno"'],
  ['community.js?v=6','community.js?v=7']
 ]);
+
+
+edit('app.js',[
+["function renderPrizeCards(){","function renderArchived(){const panel=$('archivedPanel');const active=!!admin?.approved&&!!details;panel.hidden=!active;if(!active){$('archivedList').replaceChildren();return;}fill($('archivedList'),(details.archived||[]).map(w=>[w.winner_name+' · '+w.prize_title,fmt(w.ticket)+' · Arquivado em '+new Date(w.archived_at).toLocaleString('pt-BR')]),'Nenhum sorteio arquivado.')}\nfunction renderPrizeCards(){\n renderArchived();"],
+["result.append(num,name);card.append(result);}","result.append(num,name);card.append(result);if(active&&w.id){const archive=document.createElement('button');archive.className='wide';archive.textContent='EXCLUIR DO SORTEIO / ARQUIVAR';archive.disabled=busy||spinning;archive.onclick=run(async()=>{if(!confirm('Arquivar o resultado de '+p.title+'? O histórico será mantido e o prêmio e o atleta voltarão a ficar disponíveis.'))return;await adminApi('archive_draw',{winner:w.id});await refresh();notice('Resultado arquivado no histórico.');});card.append(archive);}}"]
+]);
+edit('index.html',[
+['app.js?v=7','app.js?v=8'],
+['<div id="history"></div></div></section>','<div id="history"></div></div><div class="panel" id="archivedPanel" hidden><h2>Histórico de sorteios arquivados</h2><p class="sub">Visível apenas para a organização. Estes resultados não contam como premiação ativa.</p><div id="archivedList"></div></div></section>']
+]);
