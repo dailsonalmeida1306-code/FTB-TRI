@@ -1,0 +1,17 @@
+name: Validar compilacao Cloudflare Pages
+on:
+  push:
+    branches: [cloudflare-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compilar e validar pacote Cloudflare
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ github.sha }}
+        run: bash scripts/build-cloudflare.sh
