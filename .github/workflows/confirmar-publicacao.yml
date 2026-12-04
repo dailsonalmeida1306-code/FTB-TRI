@@ -57,6 +57,8 @@ jobs:
               curl -fsS --max-time 10 "$SITE/app.js?commit=$EXPECTED" > /tmp/ftb-public-results.js
               node --check /tmp/ftb-public-results.js
               grep -q 'PUBLICAR RESULTADO PARA ATLETAS' /tmp/ftb-public-results.js
+              printf '%s' "$html" > /tmp/ftb-order.html
+              python3 -c 'from pathlib import Path; s=Path("/tmp/ftb-order.html").read_text(); assert s.index("class=\"ath-event\"") < s.index("id=\"communityGallery\"") < s.index("class=\"panel ath-profile member27\"") < s.index("class=\"shortcuts27\"")'
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
