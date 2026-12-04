@@ -53,6 +53,10 @@ jobs:
               node --check /tmp/athlete2027.js
               curl -fsS --max-time 10 "$SITE/athlete2027.css" > /tmp/athlete2027.css
               grep -q 'member27' /tmp/athlete2027.css
+              printf '%s' "$html" | grep -q 'data-tab="admin" hidden'
+              curl -fsS --max-time 10 "$SITE/app.js?commit=$EXPECTED" > /tmp/ftb-public-results.js
+              node --check /tmp/ftb-public-results.js
+              grep -q 'PUBLICAR RESULTADO PARA ATLETAS' /tmp/ftb-public-results.js
               echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
