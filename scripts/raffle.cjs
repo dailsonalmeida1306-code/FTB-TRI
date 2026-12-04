@@ -39,3 +39,15 @@ edit('index.html',[
 ['app.js?v=7','app.js?v=8'],
 ['<div id="history"></div></div></section>','<div id="history"></div></div><div class="panel" id="archivedPanel" hidden><h2>Histórico de sorteios arquivados</h2><p class="sub">Visível apenas para a organização. Estes resultados não contam como premiação ativa.</p><div id="archivedList"></div></div></section>']
 ]);
+
+
+edit('app.js',[
+["const qr=new URLSearchParams(location.search).get('qr');","const qr=new URLSearchParams(location.search).get('qr');\nconst directAdmin=location.hash==='#admin';"],
+["$('adminLogout').onclick=run(async()=>{await adminApi('revoke');","$('adminBack').onclick=()=>show('athlete');\n$('adminLogout').onclick=run(async()=>{if(!confirm('Revogar este aparelho? Você precisará de uma nova autorização para entrar. Para manter o acesso, escolha Voltar ao início.'))return;await adminApi('revoke');"],
+["document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{show(b.dataset.tab);if(!busy&&!spinning&&page!=='athlete')run(refresh)()});","document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{show(b.dataset.tab);if(!busy&&!spinning&&page!=='athlete')run(async()=>{await refresh();if(page==='admin'&&device?.secret&&!admin?.approved)await approval()})()});"],
+["$('adminForm').onsubmit=run(async()=>{const secret=","$('adminForm').onsubmit=run(async()=>{if(device?.secret){await approval();return;}const secret="],
+["render();run(async()=>{await refresh();if(device?.secret)await approval()})();","render();if(directAdmin&&!qr)show('admin');run(async()=>{await refresh();if(device?.secret)await approval()})();\nwindow.addEventListener('hashchange',()=>{if(location.hash==='#admin'&&!qr)show('admin')});\nwindow.addEventListener('focus',()=>{if(page==='admin'&&device?.secret&&!busy&&!spinning)run(approval)()});\nsetInterval(()=>{if(page==='admin'&&device?.secret&&!admin?.approved&&!busy&&!spinning&&document.visibilityState==='visible')run(approval)()},12000);"]
+]);
+edit('index.html',[
+["<button class=\"wide\" id=\"adminLogout\">SAIR E REVOGAR ESTE ACESSO</button>","<button class=\"primary wide\" id=\"adminBack\">VOLTAR AO INÍCIO</button><p class=\"sub\">Seu acesso fica salvo neste navegador. Não é necessário sair da conta.</p><details><summary>Segurança do aparelho</summary><button class=\"wide\" id=\"adminLogout\">REVOGAR ACESSO DESTE APARELHO</button></details>"]
+]);
