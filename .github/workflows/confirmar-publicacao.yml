@@ -1,0 +1,33 @@
+name: Confirmar publicação FTB TRI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ftb-tri-publicacao
+  cancel-in-progress: true
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Confirmar versão no endereço oficial
+        env:
+          SITE: https://illustrious-fudge-cef3e3.netlify.app
+          EXPECTED: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 30); do
+            actual=$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$SITE/versao.json?commit=$EXPECTED&tentativa=$i" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [ "$actual" = "$EXPECTED" ]; then
+              curl -fsS --max-time 10 "$SITE/" >/dev/null
+              curl -fsS --max-time 10 "$SITE/app.js" >/dev/null
+              curl -fsS --max-time 10 "$SITE/community.js" >/dev/null
+              echo "Publicação confirmada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::Não foi possível confirmar a publicação da versão esperada."
+          exit 1

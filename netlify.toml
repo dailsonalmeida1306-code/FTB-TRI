@@ -1,3 +1,7 @@
 [build]
-  command = "mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && node scripts/raffle.cjs site && node --check site/app.js && test -s site/index.html && test -s site/app.js && test -s site/style.css"
+  command = "mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && node scripts/raffle.cjs site && node --check site/app.js && node --check site/community.js && test -s site/index.html && test -s site/style.css && node scripts/version.cjs site"
   publish = "site"
+[[headers]]
+  for = "/versao.json"
+  [headers.values]
+    Cache-Control = "no-store"
