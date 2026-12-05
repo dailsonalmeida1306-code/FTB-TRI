@@ -40,6 +40,68 @@ jobs:
           grep -Fq 'Utilize o portal administrativo.' site/app.js
           grep -Fq 'function showOriginalFTB(' site/app.js
           node --check site/app.js
+      - name: Testar os dois portais em navegador (dados simulados)
+        if: github.ref_name == 'separar-portais-ftb'
+        run: |
+          npm install --prefix /tmp/ftb-browser --no-audit --no-fund playwright@1.55.0
+          python3 -m http.server 8765 --directory site >/tmp/ftb-server.log 2>&1 &
+          cat >/tmp/ftb-browser/test.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+            const origin='http://127.0.0.1:8765',errors=[],calls=[];
+            const ctx=await browser.newContext({viewport:{width:390,height:844}});
+            await ctx.addInitScript(()=>localStorage.setItem('ftb-admin-device-v1',JSON.stringify({secret:'a'.repeat(64),request:'test-only'})));
+            const ev={id:'test-event',title:'Evento de teste',registration_open:true,checkin_open:true};
+            await ctx.route('**/functions/v1/ftb-dados',async route=>{
+              const req=route.request();
+              const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type','access-control-allow-methods':'POST,OPTIONS'};
+              if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+              const action=req.postDataJSON().action;calls.push(action);
+              const data={status:{events:[ev]},winners:{winners:[],prizes:[{id:'public',title:'Premiação pública'}]},admin_status:{approved:true,name:'ADM teste',email:'teste@example.invalid',request:'test-only'},admin_data:{people:[{name:'Atleta fictício',raffle_ticket:42,ticket:1}],prizes:[{id:'private',title:'Premiação reservada'}],winners:[],archived:[],qr:'test-qr'}};
+              return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(data[action]||{})});
+            });
+            const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(origin+'/');
+            await page.waitForFunction(()=>document.querySelector('#regState').textContent==='Inscrições abertas');
+            assert.equal(await page.locator('#athlete').isVisible(),true);
+            assert.equal(await page.locator('#admin').isVisible(),false);
+            assert.equal(await page.locator('[data-tab=admin]').filter({visible:true}).count(),0);
+            assert.equal(calls.some(a=>a.startsWith('admin_')),false,'atleta não deve recuperar sessão ADM');
+            await page.locator('[data-ftb-nav=draw]').first().click();
+            await page.waitForFunction(()=>document.querySelector('#prizeCards').textContent.includes('Premiação pública'));
+            assert.equal(await page.locator('#drawAdmin').isVisible(),false);
+            assert.equal(await page.locator('#privateHistoryFTB').isVisible(),false);
+            await page.goto(origin+'/admin.html');
+            await page.waitForFunction(()=>document.querySelector('#registered').textContent==='1');
+            assert.equal(await page.locator('#adminArea').isVisible(),true);
+            assert.equal(await page.locator('#athlete').isVisible(),false);
+            assert.equal(await page.locator('#prizeCountFTB').textContent(),'1');
+            await page.locator('#peopleSearchFTB').fill('inexistente');
+            assert.match(await page.locator('#people').textContent(),/Nenhum participante/);
+            await page.locator('#peopleSearchFTB').fill('42');
+            assert.match(await page.locator('#people').textContent(),/Atleta fictício/);
+            await page.locator('#adminArea [data-tab=draw]').first().click();
+            await page.waitForFunction(()=>document.querySelector('#prizeCards').textContent.includes('Premiação reservada'));
+            assert.equal(await page.locator('#drawAdmin').isVisible(),true);
+            await page.locator('#draw .admin-only-ftb').click();
+            await page.waitForFunction(()=>document.body.dataset.page==='admin');
+            await page.setViewportSize({width:1280,height:800});
+            assert.equal(await page.locator('#adminArea').isVisible(),true);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            const before=calls.length;
+            await page.goto(origin+'/?qr=test-qr');
+            await page.waitForFunction(()=>document.querySelector('#regState').textContent==='Inscrições abertas');
+            assert.equal(await page.locator('#athlete').isVisible(),true);
+            assert.equal(calls.slice(before).some(a=>a.startsWith('admin_')),false);
+            assert.deepEqual(errors,[]);
+            await browser.close();
+            console.log('PASS: portais, sessão isolada, navegação, resultados, busca, QR e viewport desktop.');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/ftb-browser/test.cjs
+
       - name: Confirmar versão no endereço oficial
         if: github.ref_name == 'main'
         env:
