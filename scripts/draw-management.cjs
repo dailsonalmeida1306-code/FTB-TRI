@@ -43,3 +43,33 @@ function renderDeletedDrawsFTB(prizes){
 }
 `);
 fs.appendFileSync(root+'/style.css','\n.prize-visibility-ftb{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:10px 12px;margin:8px 0;background:#252527;border:1px solid #ffffff22;border-radius:11px;color:#eee;text-align:left;font-size:13px}.switch-rail-ftb{position:relative;display:block;width:44px;height:24px;border-radius:24px;background:#555;flex:none}.switch-rail-ftb:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}.prize-visibility-ftb[aria-checked=true] .switch-rail-ftb{background:#e61d33}.prize-visibility-ftb[aria-checked=true] .switch-rail-ftb:after{transform:translateX(20px)}.danger-ftb{color:#ff6373!important;border-color:#ac3342!important}.deleted-draw-ftb{padding:12px 0;border-top:1px solid #ffffff20;margin-top:10px}body:not([data-adm=yes]) #privateHistoryFTB,body:not([data-adm=yes]) #deletedDrawsFTB{display:none!important}\n');
+
+
+// Portais independentes: a sessão administrativa é recuperada exclusivamente na entrada ADM.
+{
+ const read=f=>fs.readFileSync(root+'/'+f,'utf8');
+ const write=(f,s)=>fs.writeFileSync(root+'/'+f,s);
+ let js=read('app.js');
+ function change(a,b){if(!js.includes(a))throw Error('Separação de portais: trecho ausente '+a);js=js.replace(a,b);}
+ change("const directAdmin=location.hash==='#admin'||new URLSearchParams(location.search).get('admin')==='1';",
+ "const directAdmin=!qr&&(location.pathname==='/admin.html'||location.hash==='#admin'||new URLSearchParams(location.search).get('admin')==='1');\n document.body.dataset.portal=directAdmin?'admin':'athlete';\n if(!directAdmin)device=null;");
+ change("async function restoreDevice(){","async function restoreDevice(){\n if(!directAdmin){storageReady=true;return;}");
+ change("async function approval(){","async function approval(){if(!directAdmin)return;");
+ const showPattern=/\bfunction show\s*\(/;
+ if(!showPattern.test(js))throw Error('Separação de portais: função show ausente');
+ js=js.replace(showPattern,'function showOriginalFTB(');
+ js+="\nfunction show(next,...args){if(directAdmin){if(next==='athlete'||(next==='draw'&&!admin?.approved))next='admin';}else if(next==='admin'){next='athlete';}return showOriginalFTB(next,...args);}\n";
+ const apiPattern=/\basync function adminApi\s*\([^)]*\)\s*\{/;
+ if(!apiPattern.test(js))throw Error('Separação de portais: função adminApi ausente');
+ js=js.replace(apiPattern,m=>m+"if(!directAdmin)throw Error('Utilize o portal administrativo.');");
+ change("$('adminBack').onclick=()=>{const url=new URL(location.href);url.searchParams.delete('admin');if(url.hash==='#admin')url.hash='';history.replaceState(null,'',url.pathname+url.search+url.hash);show('athlete')};",
+ "$('adminBack').onclick=()=>location.assign('/');");
+ write('app.js',js);
+ let html=read('index.html');
+ const body='<body data-page="athlete" data-adm="no">';
+ if(!html.includes(body))throw Error('Separação de portais: body ausente');
+ const publicHtml=html.replace(body,'<body data-page="athlete" data-adm="no" data-portal="athlete">');
+ write('index.html',publicHtml);
+ write('admin.html',publicHtml.replace('data-portal="athlete"','data-portal="admin"').replace(/<title>[^<]*<\/title>/i,'<title>FTB TRI | Painel administrativo</title>'));
+ fs.appendFileSync(root+'/style.css',"\n/* Portais FTB: o atleta nunca navega no painel e o ADM não navega na área do atleta. */\nbody[data-portal=athlete] #admin,body[data-portal=athlete] [data-tab=admin],body[data-portal=athlete] .ath-admin,body[data-portal=athlete] #adminProfile27,body[data-portal=admin] #athlete,body[data-portal=admin] [data-tab=athlete],body[data-portal=admin] [data-ftb-nav]{display:none!important}\nbody[data-portal=admin] #admin h1::after{content:' · PAINEL ADM';font-size:.55em;color:#ff4b55}\n");
+}
