@@ -59,7 +59,7 @@ fs.appendFileSync(root+'/style.css','\n.prize-visibility-ftb{display:flex;align-
  if(!showPattern.test(js))throw Error('Separação de portais: função show ausente');
  js=js.replace(showPattern,'function showOriginalFTB(');
  js+="\nfunction show(next,...args){if(directAdmin){if(next==='athlete'||(next==='draw'&&!admin?.approved))next='admin';}else if(next==='admin'){next='athlete';}return showOriginalFTB(next,...args);}\n";
- const apiPattern=/\basync function adminApi\s*\([^)]*\)\s*\{/;
+ const apiPattern=/(?:\b(?:async\s+)?function\s+adminApi\s*\([^)]*\)|\b(?:const|let)\s+adminApi\s*=\s*(?:async\s*)?\([^)]*\)\s*=>)\s*\{/;
  if(!apiPattern.test(js))throw Error('Separação de portais: função adminApi ausente');
  js=js.replace(apiPattern,m=>m+"if(!directAdmin)throw Error('Utilize o portal administrativo.');");
  change("$('adminBack').onclick=()=>{const url=new URL(location.href);url.searchParams.delete('admin');if(url.hash==='#admin')url.hash='';history.replaceState(null,'',url.pathname+url.search+url.hash);show('athlete')};",
