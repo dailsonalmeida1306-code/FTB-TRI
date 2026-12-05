@@ -120,3 +120,82 @@ console.log('Rotas públicas e administrativas separadas; testes de navegação 
  write('app.js',js+"\n(function adminDashboardFTB(){\n if(!directAdmin)return;\n const search=$('peopleSearchFTB'),count=$('peopleCountFTB'),exportBtn=$('exportPeopleFTB');\n const allowed=()=>!!admin?.approved&&!!details;\n function update(){\n  const ready=allowed(),people=ready?(details.people||[]):[],prizes=ready?(details.prizes||[]):[];\n  $('prizeCountFTB').textContent=ready?String(prizes.filter(p=>!p.deleted_at).length):'—';\n  const q=search.value.trim().toLocaleLowerCase('pt-BR');\n  const rows=people.filter(p=>!q||String(p.name||'').toLocaleLowerCase('pt-BR').includes(q)||fmt(p.raffle_ticket||'').includes(q));\n  count.textContent=ready?rows.length+' de '+people.length+' participantes':'Dados indisponíveis';\n  exportBtn.disabled=!ready||!people.length;\n  if(!ready){$('people').replaceChildren();return;}\n  fill($('people'),rows.map(p=>[p.name,fmt(p.raffle_ticket)+(p.ticket?' · Presente':'')]),'Nenhum participante encontrado.');\n }\n const originalRender=render;\n render=function(){originalRender();update();};\n search.addEventListener('input',update);\n document.querySelectorAll('[data-ftb-admin-target]').forEach(b=>b.onclick=()=>{if(allowed())$(b.dataset.ftbAdminTarget).scrollIntoView({behavior:'smooth',block:'start'})});\n exportBtn.onclick=()=>{\n  if(!allowed())return;\n  const cell=x=>{let s=String(x??'');if(/^[\\s]*[=+\\-@]/.test(s)||/^[\\t\\r\\n]/.test(s))s=\"'\"+s;return '\"'+s.replace(/\"/g,'\"\"')+'\"'};\n  const csv=[['Nome','Número da sorte','Presença'],...(details.people||[]).map(p=>[p.name,fmt(p.raffle_ticket),p.ticket?'Confirmada':'Não confirmada'])].map(r=>r.map(cell).join(';')).join('\\r\\n');\n  const url=URL.createObjectURL(new Blob(['\\ufeff',csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');\n  a.href=url;a.download='FTB-participantes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);\n };\n update();\n})();\n");
  fs.appendFileSync(root+'/style.css',"\n.admin-only-ftb{display:none!important}\nbody[data-portal=admin][data-adm=yes] .admin-only-ftb{display:block!important}\nbody[data-portal=admin]{background:#09090b;color:#f5f5f5;min-height:100vh}\nbody[data-portal=admin] main{width:100%;max-width:1120px;padding:18px clamp(12px,3vw,32px) 40px;margin:auto;box-sizing:border-box}\nbody[data-portal=admin] header{border-bottom:1px solid #e51f37;background:#111113}\nbody[data-portal=admin] #admin>h1{font-size:clamp(27px,5vw,44px);letter-spacing:-.04em;margin:8px 0}\nbody[data-portal=admin] #admin .panel{background:#151517;border:1px solid #ffffff16;border-radius:14px;padding:18px}\nbody[data-portal=admin] .admin-identity-ftb{border-left:3px solid #ec2038!important}\n.admin-hero-ftb{background:linear-gradient(100deg,#3d0c15 0%,#111113c9 80%),url(\"fotos/ftb-nova-02.webp\") center 42%/cover;border:1px solid #e2223e66;border-radius:14px;padding:22px;margin:14px 0;color:white}\n.admin-hero-ftb span{color:#ff6577;font-size:11px;font-weight:900;letter-spacing:.12em}\n.admin-hero-ftb h2{margin:8px 0;font-size:clamp(22px,4vw,32px);text-transform:uppercase}\n.admin-hero-ftb p{margin:0;color:#f0c6cb}\nbody[data-portal=admin] .admin-stats-ftb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}\nbody[data-portal=admin] .admin-stats-ftb>div{min-width:0;background:#19191c;border:1px solid #ffffff1c;border-top:3px solid #e2223e;border-radius:12px;padding:14px;text-align:left}\n.admin-stats-ftb b{display:block;font-size:clamp(24px,5vw,36px);color:#fff}\n.admin-stats-ftb small{font-size:12px;color:#c9c9cf}\n.admin-shortcuts-ftb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 18px}\n.admin-shortcuts-ftb button{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:64px;text-align:left;border:1px solid #ffffff21;background:#19191c;color:#fff;border-radius:12px;padding:12px;cursor:pointer}\n.admin-shortcuts-ftb button b{font-size:15px;color:#ff465e}\n.admin-shortcuts-ftb button span{font-size:13px;font-weight:750}\n.admin-shortcuts-ftb button:hover{border-color:#ff465e;background:#2e131a}\n.admin-module-ftb{scroll-margin-top:18px}\n#participantsFTB #people{max-height:420px;overflow:auto}\n#peopleSearchFTB{width:100%;box-sizing:border-box}\nbody[data-portal=admin] [data-tab=draw].active{background:#e2223e}\n@media(min-width:760px){body[data-portal=admin] .admin-stats-ftb, .admin-shortcuts-ftb{grid-template-columns:repeat(4,minmax(0,1fr))}body[data-portal=admin] #adminArea{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}body[data-portal=admin] #adminArea[hidden]{display:none!important}.admin-identity-ftb,.admin-hero-ftb,.admin-stats-ftb,.admin-shortcuts-ftb,#participantsFTB, #adminArea>button{grid-column:1/-1}.admin-hero-ftb,.admin-stats-ftb,.admin-shortcuts-ftb{margin:0}}\n@media(max-width:380px){.admin-shortcuts-ftb button{padding:9px;gap:6px}.admin-shortcuts-ftb button span{font-size:12px}}\n");
 }
+
+
+// Mobile-first: indicadores em primeiro lugar; conta e segurança no fim.
+{
+ let html=read('admin/index.html');
+ html=replace(html,'<div class="panel admin-identity-ftb">','<div class="panel admin-identity-ftb" id="adminAccountFTB">');
+ html=replace(html,'<span>ORGANIZAÇÃO FTB TRI</span><h2>Visão geral do evento</h2>','<div class="overview-top-ftb"><span>ORGANIZAÇÃO FTB TRI</span><button type="button" id="adminAccountShortcutFTB" aria-label="Ir para minha conta">Minha conta</button></div><h2>Visão geral do evento</h2>');
+ const icons={
+  adminHomeNavFTB:['VISÃO GERAL','Início','<path d="M3 10 12 3l9 7v10h-6v-7H9v7H3z"/>'],
+  adminEventNavFTB:['EVENTO','Evento','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>'],
+  adminPeopleNavFTB:['PARTICIPANTES','Atletas','<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4"/><circle cx="9" cy="7" r="4"/><path d="M16 3a4 4 0 0 1 0 8"/>'],
+  adminDrawNavFTB:['SORTEIOS','Sorteios','<path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0zm0 1H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4"/>']
+ };
+ for(const [id,[old,label,icon]] of Object.entries(icons)){
+  html=replace(html,'id="'+id+'">'+old+'</button>','id="'+id+'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg><span>'+label+'</span></button>');
+ }
+ write('admin/index.html',html);
+ fs.appendFileSync(root+'/app.js',String.raw`
+(function mobileAdminOverviewFTB(){
+ if(!directAdmin)return;
+ const area=$('adminArea'),account=$('adminAccountFTB');
+ const hero=area.querySelector('.admin-hero-ftb'),stats=area.querySelector('.admin-stats-ftb'),shortcuts=area.querySelector('.admin-shortcuts-ftb');
+ // Move existing nodes, preserving all handlers and authorization state.
+ area.prepend(hero,stats,shortcuts);
+ area.append(account);
+ $('adminAccountShortcutFTB').onclick=()=>account.scrollIntoView({behavior:'smooth',block:'start'});
+ const nav=$('adminNavFTB');
+ const ids=['adminHomeNavFTB','adminEventNavFTB','adminPeopleNavFTB','adminDrawNavFTB'];
+ function selected(id){
+  for(const key of ids){const button=$(key);button.classList.toggle('active',key===id);if(key===id)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
+ }
+ ids.forEach(id=>$(id).addEventListener('click',()=>{
+  if(!admin?.approved||spinning)return;
+  requestAnimationFrame(()=>{selected(id);if(id==='adminHomeNavFTB')window.scrollTo({top:0,behavior:'smooth'});});
+ }));
+ new MutationObserver(()=>{if(page==='draw')selected('adminDrawNavFTB');else if(page==='admin')selected('adminHomeNavFTB');}).observe(document.body,{attributes:true,attributeFilter:['data-page']});
+ selected('adminHomeNavFTB');
+})();
+`);
+ fs.appendFileSync(root+'/style.css',String.raw`
+/* FTB ADM — visão geral e navegação mobile */
+body[data-portal=admin][data-authorized=yes] #admin>.tag,
+body[data-portal=admin][data-authorized=yes] #admin>h1,
+body[data-portal=admin][data-authorized=yes] #admin>.portal-intro-ftb,
+body[data-portal=admin][data-authorized=yes] #deviceStatusFTB{display:none!important}
+body[data-portal=admin] .overview-top-ftb{display:flex;justify-content:space-between;align-items:center;gap:10px}
+body[data-portal=admin] #adminAccountShortcutFTB{border:1px solid #ffffff40;background:#171116bb;color:#fff;border-radius:9px;min-height:40px;padding:8px 10px;font-size:11px;font-weight:650;white-space:nowrap}
+body[data-portal=admin] #adminAccountFTB{scroll-margin-top:16px}
+body[data-portal=admin] #adminNavFTB button{display:flex;align-items:center;justify-content:center;gap:7px}
+body[data-portal=admin] #adminNavFTB svg{flex:none}
+body[data-portal=admin] .admin-hero-ftb h2{letter-spacing:-.035em;line-height:1.12}
+body[data-portal=admin] .admin-hero-ftb p{font-size:14px}
+@media(max-width:759px){
+ body[data-portal=admin] main{padding:10px 12px calc(94px + env(safe-area-inset-bottom,0px))}
+ body[data-portal=admin] header{padding:10px 12px;min-height:54px;margin-bottom:10px;border-radius:11px}
+ body[data-portal=admin] .brand27 .logo{font-size:clamp(24px,6vw,32px)}
+ body[data-portal=admin] .admin-portal-brand span{font-size:9px}
+ body[data-portal=admin] .admin-portal-brand a{font-size:11px}
+ body[data-portal=admin] .admin-hero-ftb{margin:0 0 10px;padding:13px 14px;min-height:0;border-radius:12px}
+ body[data-portal=admin] .admin-hero-ftb h2{font-size:clamp(19px,5.3vw,25px);margin:7px 0 5px}
+ body[data-portal=admin] .admin-hero-ftb span{font-size:9px;letter-spacing:.09em}
+ body[data-portal=admin] .admin-stats-ftb{gap:8px;margin:10px 0 12px}
+ body[data-portal=admin] .admin-stats-ftb>div{padding:10px 12px;border-radius:10px;border-top-width:2px}
+ body[data-portal=admin] .admin-stats-ftb b{font-size:28px;line-height:1.1;margin-bottom:4px}
+ body[data-portal=admin] .admin-stats-ftb small{font-size:12px}
+ body[data-portal=admin] .admin-shortcuts-ftb{gap:8px;margin:10px 0 16px}
+ body[data-portal=admin] .admin-shortcuts-ftb button{min-height:54px;padding:9px 10px;gap:8px;border-radius:10px}
+ body[data-portal=admin] .admin-shortcuts-ftb button span{font-size:12px}
+ body[data-portal=admin] #admin .panel{padding:14px}
+ body[data-portal=admin] #adminNavFTB{position:fixed;inset:auto 0 0;z-index:100;width:100%;max-width:none;box-sizing:border-box;margin:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));gap:4px;background:#111114;border:0;border-top:1px solid #ffffff25;border-radius:0;box-shadow:0 -6px 24px #0008}
+ body[data-portal=admin] #adminNavFTB button{min-height:49px;flex-direction:column;gap:4px;border:1px solid transparent;background:transparent;color:#b9b9c1;border-radius:9px;padding:4px 2px;font-size:10px;line-height:1.15}
+ body[data-portal=admin] #adminNavFTB button.active{color:#ff5a70;border-color:#e2223e55;background:#32151d}
+ body[data-portal=admin] #adminNavFTB button:focus-visible,body[data-portal=admin] #adminAccountShortcutFTB:focus-visible{outline:2px solid #ff6476;outline-offset:2px}
+ body[data-portal=admin] #adminNavFTB[hidden]{display:none!important}
+}
+`);
+ assert.ok(html.includes('id="adminAccountFTB"')&&html.includes('id="adminAccountShortcutFTB"'));
+ assert.ok(!read('index.html').includes('id="adminAccountShortcutFTB"'));
+}
