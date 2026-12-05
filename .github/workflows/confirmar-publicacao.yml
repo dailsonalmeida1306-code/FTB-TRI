@@ -119,7 +119,7 @@ jobs:
       - name: Confirmar versão Cloudflare publicada
         if: github.ref_name == 'cloudflare-pages'
         env:
-          SITE: https://ftb-tri.dailsonalmeida1306.workers.dev
+          SITE: https://ftb-tri.ftboficial.workers.dev
           EXPECTED: ${{ github.sha }}
         run: |
           for i in $(seq 1 15); do
