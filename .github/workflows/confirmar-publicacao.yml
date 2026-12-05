@@ -1,7 +1,7 @@
 name: Confirmar publicação FTB TRI
 on:
   push:
-    branches: [main, separar-portais-ftb]
+    branches: [main, separar-portais-ftb, cloudflare-pages]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
       - name: Baixar código para validar compilação
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Reproduzir compilação do Netlify
+        if: github.ref_name == 'main'
         env:
           COMMIT_REF: ${{ github.sha }}
         run: |
@@ -29,19 +30,22 @@ jobs:
           node --check site/athlete2027.js
           grep -q 'id="personalLoginForm"' site/index.html
           grep -q 'id="personalSetupForm"' site/index.html
+      - name: Compilar exatamente como na Cloudflare
+        if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
+        run: bash scripts/build-cloudflare.sh
       - name: Validar separação dos portais
-        if: github.ref_name == 'separar-portais-ftb'
+        if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
         run: |
-          test -s site/admin.html
+          test -s site/admin/index.html
           grep -q 'data-portal="athlete"' site/index.html
-          grep -q 'data-portal="admin"' site/admin.html
-          grep -Fq 'if(!directAdmin)device=null;' site/app.js
-          grep -Fq 'if(!directAdmin){storageReady=true;return;}' site/app.js
+          grep -q 'data-portal="admin"' site/admin/index.html
+          grep -Fq 'if(!directAdmin){device=null;admin=null;details=null;' site/app.js
+          grep -Fq 'if(directAdmin){await restoreDevice();' site/app.js
           grep -Fq 'Utilize o portal administrativo.' site/app.js
-          grep -Fq 'function showOriginalFTB(' site/app.js
+          grep -Fq 'function showInternalFTB(' site/app.js
           node --check site/app.js
       - name: Testar os dois portais em navegador (dados simulados)
-        if: github.ref_name == 'separar-portais-ftb'
+        if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
         run: |
           npm install --prefix /tmp/ftb-browser --no-audit --no-fund playwright@1.55.0
           python3 -m http.server 8765 --directory site >/tmp/ftb-server.log 2>&1 &
@@ -73,7 +77,7 @@ jobs:
             await page.waitForFunction(()=>document.querySelector('#prizeCards').textContent.includes('Premiação pública'));
             assert.equal(await page.locator('#drawAdmin').isVisible(),false);
             assert.equal(await page.locator('#privateHistoryFTB').isVisible(),false);
-            await page.goto(origin+'/admin.html');
+            await page.goto(origin+'/admin/');
             await page.waitForFunction(()=>document.querySelector('#registered').textContent==='1');
             assert.equal(await page.locator('#adminArea').isVisible(),true);
             assert.equal(await page.locator('#athlete').isVisible(),false);
@@ -102,6 +106,26 @@ jobs:
           JS
           node /tmp/ftb-browser/test.cjs
 
+      - name: Confirmar versão Cloudflare publicada
+        if: github.ref_name == 'cloudflare-pages'
+        env:
+          SITE: https://ftb-tri.dailsonalmeida1306.workers.dev
+          EXPECTED: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 15); do
+            actual=$(curl -fsS --max-time 10 "$SITE/versao.json?v=$EXPECTED&n=$i" | jq -r '.commit // empty' || true)
+            if [ "$actual" = "$EXPECTED" ]; then
+              curl -fsS "$SITE/" -o /tmp/public-ftb.html
+              curl -fsS "$SITE/admin/" -o /tmp/admin-ftb.html
+              grep -q 'data-portal="athlete"' /tmp/public-ftb.html
+              grep -q 'data-portal="admin"' /tmp/admin-ftb.html
+              grep -q 'id="peopleSearchFTB"' /tmp/admin-ftb.html
+              echo "Cloudflare publicada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
       - name: Confirmar versão no endereço oficial
         if: github.ref_name == 'main'
         env:
