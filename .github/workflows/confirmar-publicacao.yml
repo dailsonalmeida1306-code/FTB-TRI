@@ -1,7 +1,7 @@
 name: Confirmar publicação FTB TRI
 on:
   push:
-    branches: [main]
+    branches: [main, separar-portais-ftb]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +29,19 @@ jobs:
           node --check site/athlete2027.js
           grep -q 'id="personalLoginForm"' site/index.html
           grep -q 'id="personalSetupForm"' site/index.html
+      - name: Validar separação dos portais
+        if: github.ref_name == 'separar-portais-ftb'
+        run: |
+          test -s site/admin.html
+          grep -q 'data-portal="athlete"' site/index.html
+          grep -q 'data-portal="admin"' site/admin.html
+          grep -Fq 'if(!directAdmin)device=null;' site/app.js
+          grep -Fq 'if(!directAdmin){storageReady=true;return;}' site/app.js
+          grep -Fq 'Utilize o portal administrativo.' site/app.js
+          grep -Fq 'function showOriginalFTB(' site/app.js
+          node --check site/app.js
       - name: Confirmar versão no endereço oficial
+        if: github.ref_name == 'main'
         env:
           SITE: https://illustrious-fudge-cef3e3.netlify.app
           EXPECTED: ${{ github.sha }}
