@@ -114,6 +114,35 @@ jobs:
             await guestPage.waitForFunction(()=>!busy);
             assert.equal(await guestPage.locator('#adminArea').isVisible(),false);
             assert.equal(await guestPage.locator('#personalLoginForm').isVisible(),true);
+            const recovery=await browser.newContext({viewport:{width:390,height:844}});
+            const recCalls=[];
+            await recovery.route('**/auth/v1/verify',route=>{
+              if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type','access-control-allow-methods':'POST,OPTIONS'}});
+              assert.equal(route.request().postDataJSON().token,'123456');
+              return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type','access-control-allow-methods':'POST,OPTIONS'},contentType:'application/json',body:JSON.stringify({access_token:'mock-verified-token'})});
+            });
+            await recovery.route('**/functions/v1/ftb-dados',route=>{
+              const req=route.request(),headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type','access-control-allow-methods':'POST,OPTIONS'};
+              if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+              const x=req.postDataJSON();recCalls.push(x.action);
+              const values={status:{events:[ev]},winners:{winners:[],prizes:[]},athlete_otp:{ok:true},athlete_access:{token:'mock-existing-registration',name:'Atleta recuperado',email:'atleta@example.invalid',event:ev.id,raffleTicket:42,ticket:null}};
+              if(x.action==='athlete_access')assert.equal(x.access_token,'mock-verified-token');
+              return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(values[x.action]||{})});
+            });
+            const recPage=await recovery.newPage();recPage.on('pageerror',e=>errors.push(e.message));
+            await recPage.goto(origin+'/');
+            await recPage.waitForFunction(()=>document.querySelector('#regState').textContent==='Inscrições abertas'&&!busy);
+            await recPage.locator('#athExistingFTB').click();
+            assert.equal(await recPage.locator('#form').isVisible(),false);
+            await recPage.locator('#athRecoveryEmailFTB').fill('atleta@example.invalid');
+            await recPage.locator('#athEmailFTB button').click();
+            await recPage.locator('#athRecoveryCodeFTB').fill('123456');
+            await recPage.locator('#athCodeFTB button').click();
+            await recPage.waitForFunction(()=>document.querySelector('#profileName').textContent.includes('Atleta recuperado')&&!document.querySelector('#profile').hidden);
+            assert.equal(await recPage.evaluate(()=>JSON.parse(localStorage.getItem('ftb-athlete-live-v1')).raffleTicket),42);
+            assert.equal(recCalls.includes('register'),false);
+            assert.equal(recCalls.includes('athlete_access'),true);
+            await recovery.close();
             assert.deepEqual(errors,[]);
             await browser.close();
             console.log('PASS: portais, sessão isolada, navegação, resultados, busca, QR e viewport desktop.');
