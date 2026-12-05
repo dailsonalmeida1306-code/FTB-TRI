@@ -82,6 +82,11 @@ jobs:
             assert.equal(await page.locator('#adminArea').isVisible(),true);
             assert.equal(await page.locator('#athlete').isVisible(),false);
             assert.equal(await page.locator('#prizeCountFTB').textContent(),'1');
+            assert.equal(await page.locator('#adminArea > :first-child').getAttribute('class'),'admin-hero-ftb');
+            assert.equal(await page.locator('#adminArea > :last-child').getAttribute('id'),'adminAccountFTB');
+            assert.equal(await page.locator('#adminAccountShortcutFTB').isVisible(),true);
+            assert.equal(await page.locator('#adminNavFTB').evaluate(el=>getComputedStyle(el).position),'fixed');
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             await page.locator('#peopleSearchFTB').fill('inexistente');
             assert.match(await page.locator('#people').textContent(),/Nenhum participante/);
             await page.locator('#peopleSearchFTB').fill('42');
