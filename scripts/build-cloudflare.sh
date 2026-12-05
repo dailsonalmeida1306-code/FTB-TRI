@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Cloudflare Workers production builds use the cloudflare-pages branch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMMIT_REF="${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD)}"
