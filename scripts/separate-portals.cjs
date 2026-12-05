@@ -199,3 +199,70 @@ body[data-portal=admin] .admin-hero-ftb p{font-size:14px}
  assert.ok(html.includes('id="adminAccountFTB"')&&html.includes('id="adminAccountShortcutFTB"'));
  assert.ok(!read('index.html').includes('id="adminAccountShortcutFTB"'));
 }
+
+
+// Athlete recovery: ownership verified by Supabase Auth before retrieving the original registration.
+{
+ fs.appendFileSync(root+'/app.js',String.raw`
+(function athleteAccessFTB(){
+ if(directAdmin)return;
+ const form=$('form'),panel=$('registerPanel');
+ if(!form||!panel)return;
+ const access=document.createElement('div');access.className='ath-access-ftb';
+ access.innerHTML='<div class="ath-access-tabs-ftb"><button type="button" id="athNewFTB" aria-pressed="true">Primeiro cadastro</button><button type="button" id="athExistingFTB" aria-pressed="false">Já tenho cadastro</button></div><div id="athRecoveryFTB" hidden><h2>Bem-vindo de volta!</h2><p class="sub">Recupere seu cadastro e número da sorte com seu e-mail. Não é necessário se cadastrar novamente.</p><form id="athEmailFTB"><label>E-mail cadastrado<input id="athRecoveryEmailFTB" type="email" autocomplete="email" required maxlength="254"></label><button class="primary wide" type="submit">ENVIAR ACESSO POR E-MAIL</button></form><form id="athCodeFTB" hidden><label>Código recebido<input id="athRecoveryCodeFTB" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label><button class="primary wide" type="submit">ENTRAR NA ÁREA DO ATLETA</button><p class="sub">Se recebeu um link, abra-o no mesmo navegador. Confira também o spam.</p></form><details id="athPasswordDetailsFTB"><summary>Já tenho uma senha pessoal</summary><form id="athPasswordFTB"><label>Senha<input id="athRecoveryPasswordFTB" type="password" autocomplete="current-password" required></label><button class="wide" type="submit">ENTRAR COM SENHA</button></form></details></div>';
+ form.before(access);
+ const email=$('athRecoveryEmailFTB'),recovery=$('athRecoveryFTB'),codeForm=$('athCodeFTB');
+ const emailValue=()=>email.value.trim().toLowerCase();
+ function choose(existing){
+  recovery.hidden=!existing;form.hidden=existing;
+  $('athNewFTB').setAttribute('aria-pressed',String(!existing));$('athExistingFTB').setAttribute('aria-pressed',String(existing));
+  if(existing&&!email.value)email.value=form.querySelector('input[type=email]')?.value||'';
+ }
+ $('athNewFTB').onclick=()=>choose(false);$('athExistingFTB').onclick=()=>choose(true);
+ function getEvent(){if(!event?.id)throw Error('Aguarde o carregamento do evento.');return event.id}
+ async function recover(accessToken){
+  const data=await api('athlete_access',{event:getEvent(),access_token:accessToken});
+  if(!data.token||!data.name)throw Error('Não foi possível recuperar seu cadastro.');
+  profile={token:data.token,name:data.name,email:data.email,event:data.event,raffleTicket:data.raffleTicket,ticket:data.ticket};
+  write('ftb-athlete-live-v1',profile);
+  form.reset();email.value='';$('athRecoveryCodeFTB').value='';codeForm.hidden=true;choose(false);render();
+  notice('Bem-vindo de volta! Seu cadastro original foi recuperado.');
+  requestAnimationFrame(()=>$('profile').scrollIntoView({behavior:'smooth',block:'start'}));
+ }
+ async function authenticate(path,body){
+  const r=await fetch(new URL(path,API),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await r.json();
+  if(!r.ok||!data.access_token)throw Error(r.status===429?'Muitas tentativas. Aguarde um momento.':'Não foi possível validar o acesso. Confira seus dados.');
+  await recover(data.access_token);
+ }
+ $('athEmailFTB').onsubmit=run(async()=>{
+  await api('athlete_otp',{event:getEvent(),email:emailValue()});
+  codeForm.hidden=false;notice('Se seu cadastro estiver ativo, você receberá um e-mail de acesso.');$('athRecoveryCodeFTB').focus();
+ });
+ $('athCodeFTB').onsubmit=run(async()=>{try{await authenticate('/auth/v1/verify',{email:emailValue(),token:$('athRecoveryCodeFTB').value.trim(),type:'email'});}finally{$('athRecoveryCodeFTB').value='';}});
+ $('athPasswordFTB').onsubmit=run(async()=>{
+  if(!email.reportValidity())return;
+  try{await authenticate('/auth/v1/token?grant_type=password',{email:emailValue(),password:$('athRecoveryPasswordFTB').value});}finally{$('athRecoveryPasswordFTB').value='';}
+ });
+ const noticeEl=$('notice');
+ if(noticeEl)new MutationObserver(()=>{if(/cadastro já existente/i.test(noticeEl.textContent||''))choose(true);}).observe(noticeEl,{childList:true,characterData:true,subtree:true});
+ const hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('access_token');
+ if(token){
+  history.replaceState(null,'',location.pathname+location.search);choose(true);
+  let tries=0;
+  const finish=()=>{if(event?.id&&!busy){run(async()=>recover(token))();return;}if(++tries<50)setTimeout(finish,200);else notice('Não foi possível recuperar o acesso. Solicite um novo código.');};
+  finish();
+ }
+})();
+`);
+ fs.appendFileSync(root+'/style.css',String.raw`
+body[data-portal=athlete] .ath-access-ftb{margin:12px 0}
+body[data-portal=athlete] .ath-access-tabs-ftb{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0 16px}
+body[data-portal=athlete] .ath-access-tabs-ftb button{min-height:46px;font-size:12px;padding:8px;border-radius:10px;border:1px solid #ffffff35;background:#222126;color:#eee;font-weight:750}
+body[data-portal=athlete] .ath-access-tabs-ftb button[aria-pressed=true]{background:#711628;border-color:#ef4057;color:white}
+body[data-portal=athlete] #athRecoveryFTB h2{font-size:21px;margin:8px 0}
+body[data-portal=athlete] #athRecoveryFTB input{font-size:16px;min-height:46px}
+body[data-portal=athlete] #athPasswordDetailsFTB summary{padding:12px 0;cursor:pointer;color:#f2d6db;font-size:13px}
+body[data-portal=athlete] #athRecoveryFTB[hidden],body[data-portal=athlete] #athCodeFTB[hidden],body[data-portal=athlete] #registerPanel #form[hidden]{display:none!important}
+`);
+}
