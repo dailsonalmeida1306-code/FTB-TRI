@@ -43,7 +43,7 @@ athlete=replace(athlete,"if(action==='profile'){if(admin?.approved&&document.bod
 write('athlete2027.js',athlete);
 let html=read('index.html');
 html=replace(html,'<head>','<head><base href="/">');
-html=replace(html,'<div class="ath-admin"><button data-tab="admin" class="text-link">Acesso da organização</button></div>','');
+html=html.replace(/<div class="ath-admin"[^>]*>\s*<button\b[^>]*data-tab="admin"[^>]*>[\s\S]*?<\/button>\s*<\/div>/g,'');
 html=replace(html,'<div class="panel"><h2>Controle do evento</h2>','<div class="panel" id="eventControlsFTB"><h2>Controle do evento</h2>');
 html=replace(html,'<div class="panel"><h2>Participantes</h2>','<div class="panel" id="participantsFTB"><h2>Participantes</h2>');
 html=replace(html,'<button class="primary wide" data-tab="draw">ABRIR SORTEIO</button>','<button type="button" class="primary wide" id="adminDrawShortcutFTB">GERENCIAR SORTEIOS</button>');
