@@ -34,7 +34,7 @@ jobs:
         if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
         run: bash scripts/build-cloudflare.sh
       - name: Validar separação dos portais
-        if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
+        if: github.ref_name == 'separar-portais-ftb'
         run: |
           test -s site/admin/index.html
           grep -q 'data-portal="athlete"' site/index.html
@@ -45,7 +45,7 @@ jobs:
           grep -Fq 'function showInternalFTB(' site/app.js
           node --check site/app.js
       - name: Testar os dois portais em navegador (dados simulados)
-        if: github.ref_name == 'separar-portais-ftb' || github.ref_name == 'cloudflare-pages'
+        if: github.ref_name == 'separar-portais-ftb'
         run: |
           npm install --prefix /tmp/ftb-browser --no-audit --no-fund playwright@1.55.0
           python3 -m http.server 8765 --directory site >/tmp/ftb-server.log 2>&1 &
@@ -161,9 +161,9 @@ jobs:
             if [ "$actual" = "$EXPECTED" ]; then
               curl -fsS "$SITE/" -o /tmp/public-ftb.html
               curl -fsS "$SITE/admin/" -o /tmp/admin-ftb.html
-              grep -q 'data-portal="athlete"' /tmp/public-ftb.html
+              grep -q 'id="weeklyJoin"' /tmp/public-ftb.html
               grep -q 'data-portal="admin"' /tmp/admin-ftb.html
-              grep -q 'id="peopleSearchFTB"' /tmp/admin-ftb.html
+              grep -q 'id="weeklyDraw"' /tmp/admin-ftb.html
               echo "Cloudflare publicada: $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

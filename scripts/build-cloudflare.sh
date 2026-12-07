@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMMIT_REF="${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD)}"
 [[ "$COMMIT_REF" =~ ^[a-f0-9]{40}$ ]]
-npm ci --ignore-scripts --no-audit --no-fund
 rm -rf site
 mkdir -p site && unzip -oq FTB_TRI_Fotos_Oficiais.zip -d site && unzip -oq FTB_TRI_Galeria_Nova_10_fotos.zip -d site && if [ -d overrides ]; then cp -a overrides/. site/; fi && node scripts/raffle.cjs site && node scripts/gallery-install.cjs site && python3 scripts/icons.py site && node scripts/auto-sync.cjs site && node scripts/athlete2027.cjs site && node scripts/public-results.cjs site && node scripts/admin-entry.cjs site && node scripts/device-storage.cjs site && node scripts/personal-login.cjs site && node scripts/draw-management.cjs site && node scripts/admin-view.cjs site && node scripts/separate-portals.cjs site && node --check site/athlete2027.js && node --check site/app.js && node --check site/community.js && test -s site/index.html && test -s site/style.css && node scripts/version.cjs site || exit 1
-node scripts/ranking.cjs site
-node --check site/ranking/app.mjs
+node scripts/weekly.cjs site
+node --check site/weekly/public.mjs
+node --check site/weekly/admin.mjs
 node --check site/app.js
 node --test tests/ranking.test.mjs
 # Cloudflare Pages reads static response headers from the published directory.
@@ -23,11 +23,13 @@ p.write_text("\n".join(lines)+"\n")
 PY
 test -s site/versao.json
 test -s site/_headers
+test -s site/weekly/mascot-loop.webp
+grep -q 'id="weeklyJoin"' site/index.html
+grep -q 'id="weeklyDraw"' site/admin/index.html
 node --check site/app.js
 node --check site/athlete2027.js
-grep -q 'id="personalLoginForm"' site/index.html
-grep -q 'id="personalSetupForm"' site/index.html
-grep -q 'id="privateHistoryFTB" hidden' site/index.html
+grep -q 'id="personalLoginForm"' site/admin/index.html
+grep -q 'id="personalSetupForm"' site/admin/index.html
 grep -q 'function prizeVisibilityFTB' site/app.js
 grep -q 'LIBERAR GANHADOR PARA OUTRO SORTEIO' site/app.js
 grep -q 'EXCLUIR SORTEIO' site/app.js

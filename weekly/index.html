@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a090b"><title>FTB TRI | Sorteio semanal</title>
+<link rel="icon" href="/icons/ftb-192.png"><link rel="stylesheet" href="/weekly/weekly.css">
+<script type="module" src="/weekly/public.mjs"></script>
+</head><body class="weekly-public">
+<main class="weekly-stage">
+  <header class="weekly-brand" aria-label="FTB TRI"><span>FTB</span> <em>TRI</em></header>
+  <div id="weeklyScene" class="weekly-scene" aria-hidden="true">
+    <img class="weekly-still" src="/weekly/mascot.webp" width="355" height="353" alt="">
+    <img id="weeklyAnimation" class="weekly-animated" width="355" height="353" alt="" hidden>
+    <span class="weekly-ball" id="weeklyBall"></span><div id="weeklyConfetti"></div>
+  </div>
+  <section class="weekly-result" aria-label="Resultado do sorteio" aria-live="polite" aria-atomic="true">
+    <span class="weekly-caption" id="weeklyCaption">NÚMERO SORTEADO</span>
+    <strong id="weeklyNumber">—</strong><p id="weeklyWinner"></p>
+  </section>
+  <button id="weeklyJoin" type="button" class="weekly-main-button" hidden>Inscrição semanal</button>
+  <p id="weeklyFeedback" class="weekly-feedback" role="status"></p>
+</main>
+<dialog id="weeklyRegistration" aria-labelledby="weeklyRegistrationTitle">
+  <form id="weeklyRegistrationForm">
+    <h1 id="weeklyRegistrationTitle">Inscrição semanal</h1>
+    <label>Nome <input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
+    <label>E-mail <input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+    <label class="weekly-consent"><input type="checkbox" name="consent" required> Autorizo o uso dos meus dados nesta semana e a divulgação do meu nome caso eu ganhe.</label>
+    <p id="weeklyRegistrationError" role="alert"></p>
+    <button type="submit" class="weekly-main-button">Confirmar inscrição</button>
+    <button id="weeklyRegistrationClose" type="button">Voltar</button>
+  </form>
+</dialog>
+</body></html>
