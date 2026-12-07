@@ -1,0 +1,61 @@
+<dialog id="rankDialog" aria-labelledby="rankTitle">
+  <header class="rank-header">
+    <h2 id="rankTitle">FTB <em>RANKING</em></h2>
+    <button type="button" id="rankClose" aria-label="Fechar ranking">✕</button>
+  </header>
+  <div class="rank-content">
+    <label for="rankTraining">Treino</label>
+    <select id="rankTraining"></select>
+    <p id="rankMessage" role="status" aria-live="polite"></p>
+    <section id="rankBoard" hidden aria-labelledby="rankBoardTitle">
+      <h3 id="rankBoardTitle">Classificação</h3>
+      <p class="rank-note">Maior distância. Empates favorecem o menor tempo e depois o envio mais antigo.</p>
+      <ol id="rankPodium" aria-label="Pódio"></ol>
+      <ol id="rankRows" aria-label="Classificação a partir da quarta posição"></ol>
+      <button type="button" id="rankMore" hidden>Ver mais resultados</button>
+    </section>
+    <section id="rankAthlete" hidden aria-labelledby="rankAthleteTitle">
+      <h3 id="rankAthleteTitle">Minha atividade</h3>
+      <p id="rankMine" class="rank-note"></p>
+      <form id="rankEmailForm" hidden>
+        <label>E-mail cadastrado<input id="rankEmail" type="email" autocomplete="email" required maxlength="254"></label>
+        <button class="primary wide">Enviar acesso por e-mail</button>
+      </form>
+      <form id="rankCodeForm" hidden>
+        <label>Código recebido<input id="rankCode" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}"></label>
+        <p class="rank-note">Se recebeu um link, abra-o neste navegador.</p>
+        <button class="primary wide">Confirmar código</button>
+      </form>
+      <form id="rankSubmit" hidden>
+        <label>Print do Strava<input id="rankFile" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+        <img id="rankPreview" alt="Prévia do print do Strava" hidden>
+        <p id="rankOCR" class="rank-note" role="status">Confira os valores e ajuste os campos antes de enviar.</p>
+        <div class="rank-fields">
+          <label>Distância (km)<input id="rankDistance" inputmode="decimal" placeholder="5,25" required></label>
+          <label>Tempo<input id="rankDuration" inputmode="text" placeholder="28:15" required></label>
+          <label>Pace (/km)<input id="rankPace" inputmode="text" placeholder="5:23" required></label>
+        </div>
+        <p class="rank-note">Use mm:ss ou h:mm:ss. Após a aprovação, seu nome e suas métricas aparecem na classificação. O print fica disponível para a organização.</p>
+        <button class="primary wide" id="rankSend">Enviar para validação</button>
+      </form>
+    </section>
+    <section id="rankAdmin" hidden aria-labelledby="rankAdminTitle">
+      <h3 id="rankAdminTitle">Gerenciar treinos</h3>
+      <button type="button" id="rankNew">Novo treino</button>
+      <form id="rankTrainingForm">
+        <label>Nome do treino<input id="rankTrainingName" required maxlength="120"></label>
+        <label>Abertura (horário de Brasília)<input id="rankOpenAt" type="datetime-local" required></label>
+        <label>Encerramento (horário de Brasília, opcional)<input id="rankCloseAt" type="datetime-local"></label>
+        <label class="rank-checkbox"><input id="rankIsOpen" type="checkbox"> Aceitar envios no período</label>
+        <button class="primary wide">Salvar treino</button>
+      </form>
+      <div id="rankReviewPanel" hidden>
+        <h3>Validação de atividades</h3>
+        <label for="rankFilter">Situação</label>
+        <select id="rankFilter"><option value="pending">Pendentes</option><option value="approved">Aprovadas</option><option value="rejected">Recusadas</option></select>
+        <div id="rankReviewRows"></div>
+        <button type="button" id="rankReviewMore" hidden>Ver mais envios</button>
+      </div>
+    </section>
+  </div>
+</dialog>
