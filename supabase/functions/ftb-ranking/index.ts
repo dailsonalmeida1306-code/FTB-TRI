@@ -96,31 +96,18 @@ Deno.serve(async (req) => {
       return result;
     }
 
-    async function registration(email: string) {
-      const query = new URLSearchParams({ select: "name,event_id", email: "eq." + email,
-        order: "created_at.desc,id", limit: "1" });
-      const [athlete] = await db("ftb_participants?" + query);
-      return athlete;
-    }
-
     async function athlete() {
-      if (typeof x.access_token !== "string" || x.access_token.length > 4096) {
-        throw new HttpError("Confirme seu e-mail para continuar.", 401);
+      // The athlete portal already issues and stores this private UUID for
+      // both fresh registrations and recoveries. Resolve the owner server-side.
+      if (!uuid(x.athlete_token) || !uuid(x.athlete_event)) {
+        throw new HttpError("Acesse sua área do atleta para continuar.", 401);
       }
-      const res = await fetch(url + "/auth/v1/user", { headers: {
-        apikey: publicKey, Authorization: "Bearer " + x.access_token,
-      } });
-      if (!res.ok) throw new HttpError("Seu acesso expirou. Confirme o e-mail novamente.", 401);
-      const user = await res.json();
-      if (!user.email_confirmed_at || typeof user.email !== "string") {
-        throw new HttpError("Confirme seu e-mail para continuar.", 401);
-      }
-      const key = user.email.trim().toLowerCase();
-      const registered = await registration(key);
-      if (!registered) throw new HttpError("Cadastro FTB não encontrado para este e-mail.", 403);
-      return { key, name: registered.name };
+      const query = new URLSearchParams({ select: "id,name", id: "eq." + x.athlete_token,
+        event_id: "eq." + x.athlete_event, limit: "1" });
+      const [person] = await db("ftb_participants?" + query);
+      if (!person) throw new HttpError("Cadastro do atleta indisponível nesta sessão.", 401);
+      return { key: "participant:" + person.id, name: person.name };
     }
-
     async function legacy(action: string, args: object) {
       return fetch(url + "/functions/v1/ftb-dados", {
         method: "POST", headers: { apikey: publicKey, "Content-Type": "application/json" },
@@ -146,18 +133,8 @@ Deno.serve(async (req) => {
       return x.offset;
     }
 
-    if (x.action === "rank_otp") {
-      const email = typeof x.email === "string" ? x.email.trim().toLowerCase() : "";
-      if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new HttpError("Confira o e-mail cadastrado.");
-      }
-      const registered = await registration(email);
-      if (registered) await legacy("athlete_otp", { email, event: registered.event_id });
-      return reply({ ok: true });
-    }
-
     if (x.action === "board") {
-      const person = x.access_token ? await athlete() : null;
+      const person = x.athlete_token != null || x.athlete_event != null ? await athlete() : null;
       const board = await db("rpc/ftb_rank_permanent_board", "POST", {
         p_viewer: person?.key ?? null, p_offset: offset(),
       });

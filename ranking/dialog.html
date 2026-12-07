@@ -7,15 +7,10 @@
     <p id="rankMessage" role="status" aria-live="polite"></p>
     <section id="rankAthlete" hidden aria-labelledby="rankAthleteTitle">
       <h3 id="rankAthleteTitle">Registrar atividade</h3>
-      <form id="rankEmailForm" hidden>
-        <label>E-mail cadastrado<input id="rankEmail" type="email" autocomplete="email" required maxlength="254"></label>
-        <button class="primary wide">Enviar acesso por e-mail</button>
-      </form>
-      <form id="rankCodeForm" hidden>
-        <label>Código recebido<input id="rankCode" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}"></label>
-        <p class="rank-note">Se recebeu um link, abra-o neste navegador.</p>
-        <button class="primary wide">Confirmar código</button>
-      </form>
+      <div id="rankGuest" hidden>
+        <p class="rank-note">Use a Área do Atleta para acessar seu cadastro FTB TRI.</p>
+        <button type="button" id="rankGoAthlete">Ir para a Área do Atleta</button>
+      </div>
       <div id="rankUpload" hidden>
         <label class="rank-file">Selecionar print do Strava<input id="rankFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <p class="rank-note">Escolha um print com a data, distância, tempo de atividade e pace.</p>

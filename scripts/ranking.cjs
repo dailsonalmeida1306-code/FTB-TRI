@@ -29,7 +29,4 @@ for (const file of ['index.html', 'admin/index.html']) {
 }
 const button = '<button type="button" class="rank-launch" id="rankLaunch">Fiscalizar ranking</button>';
 edit('admin/index.html', '<div class="panel admin-module-ftb" id="eventControlsFTB">', button + '<div class="panel admin-module-ftb" id="eventControlsFTB">');
-edit('app.js', "notice('Bem-vindo de volta! Seu cadastro original foi recuperado.');",
-  "notice('Bem-vindo de volta! Seu cadastro original foi recuperado.');\n  window.dispatchEvent(new CustomEvent('ftb-ranking-auth', {detail: accessToken}));");
-edit('app.js', 'if(token){\n  history.replaceState', "if(token){\n  try {\n   const rankingLink = Number(sessionStorage.getItem('ftb-ranking-email'));\n   if (rankingLink && Date.now() - rankingLink < 3600000) {\n    sessionStorage.removeItem('ftb-ranking-email');\n    window.ftbRankLink = token;\n    history.replaceState(null,'',location.pathname+location.search);\n    return;\n   }\n  } catch {}\n  history.replaceState");
 edit('_headers', "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self';");

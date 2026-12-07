@@ -8,26 +8,15 @@ const photo = el('rankFile');
 const preview = el('rankPreview');
 const correction = el('rankSubmit');
 const ocrStatus = el('rankOCR');
-const marker = 'ftb-ranking-email';
-const sessionKey = 'ftb-ranking-session';
 const inputs = { distance: el('rankDistance'), duration: el('rankDuration'),
   pace: el('rankPace'), date: el('rankDate') };
-let access = '', requestedEmail = '', evidence = '', loadOCR;
-let busyRank = false, authVersion = 0, boardOffset = 0, ownOffset = 0, totalsOffset = 0, historyOffset = 0;
+let session = null, evidence = '', loadOCR;
+let busyRank = false, boardOffset = 0, ownOffset = 0, totalsOffset = 0, historyOffset = 0;
 
-if (!adminPortal) {
-  try { access = sessionStorage.getItem(sessionKey) || ''; } catch {}
+function sessionIsCurrent(candidate) {
+  return session === candidate && (!candidate ||
+    (profile?.token === candidate.athlete_token && profile?.event === candidate.athlete_event));
 }
-
-function setAccess(token) {
-  access = token;
-  authVersion++;
-  try {
-    if (token) sessionStorage.setItem(sessionKey, token);
-    else sessionStorage.removeItem(sessionKey);
-  } catch {}
-}
-
 async function request(action, payload = {}) {
   const adminData = adminPortal ? { secret: device?.secret } : {};
   const response = await fetch(new URL('ftb-ranking', API), {
@@ -94,41 +83,37 @@ function resetFile() {
   ocrStatus.textContent = '';
 }
 
-function syncAthlete() {
-  el('rankUpload').hidden = !access;
-  el('rankEmailForm').hidden = !!access;
-  el('rankCodeForm').hidden = !!access || !requestedEmail;
-  el('rankHistory').hidden = !access;
+function syncAthlete(connected) {
+  el('rankUpload').hidden = !connected;
+  el('rankGuest').hidden = connected;
+  el('rankHistory').hidden = !connected;
 }
 
-function clearAccess() {
-  setAccess('');
-  requestedEmail = '';
-  el('rankEmail').value = el('rankCode').value = '';
+function clearAthleteView() {
   el('rankMine').textContent = '';
   el('rankMine').hidden = true;
   el('rankOwnRows').replaceChildren();
   el('rankPodium').replaceChildren();
   el('rankRows').replaceChildren();
-  try { sessionStorage.removeItem(marker); } catch {}
+  el('rankMore').hidden = true;
   resetFile();
-  syncAthlete();
+  syncAthlete(false);
 }
 
 async function showBoard(reset = false) {
-  const version = authVersion;
+  const candidate = session;
   const offset = reset ? 0 : boardOffset;
   let result;
   try {
-    result = await request('board', { offset, access_token: access || undefined });
+    result = await request('board', { offset, ...candidate });
   } catch (error) {
-    if (!access || ![401, 403].includes(error.status)) throw error;
-    clearAccess();
+    if (!candidate || error.status !== 401 || !sessionIsCurrent(candidate)) throw error;
+    session = null;
+    clearAthleteView();
     await showBoard(true);
-    message.textContent = describe(error);
     return;
   }
-  if (version !== authVersion) return;
+  if (!sessionIsCurrent(candidate)) return;
   const { rows, more, self, name } = result;
   const podium = el('rankPodium'), list = el('rankRows'), mine = el('rankMine');
   if (!offset) {
@@ -142,6 +127,7 @@ async function showBoard(reset = false) {
       element('span', 'rank-name', row.label), element('span', 'rank-metrics', km(row.distance_m)));
     (row.position <= 3 ? podium : list).append(item);
   }
+  syncAthlete(!!name);
   mine.hidden = !name;
   mine.textContent = name ? self ? 'Você · ' + name + ' · ' + self.position + 'º lugar · ' + km(self.distance_m)
     : 'Você · ' + name + ' · Nenhuma atividade registrada' : '';
@@ -150,10 +136,10 @@ async function showBoard(reset = false) {
 }
 
 async function showOwn(reset = false) {
-  if (!access) return;
-  const version = authVersion, offset = reset ? 0 : ownOffset;
-  const { rows, more } = await request('mine', { access_token: access, offset });
-  if (version !== authVersion) return;
+  const candidate = session, offset = reset ? 0 : ownOffset;
+  if (!candidate || !sessionIsCurrent(candidate)) return;
+  const { rows, more } = await request('mine', { ...candidate, offset });
+  if (!sessionIsCurrent(candidate)) return;
   const list = el('rankOwnRows');
   if (!offset) {
     list.replaceChildren();
@@ -280,8 +266,9 @@ const openRanking = action(async () => {
     return;
   }
   el('rankAthlete').hidden = el('rankBoard').hidden = false;
-  if (profile?.email && !el('rankEmail').value) el('rankEmail').value = profile.email;
-  syncAthlete();
+  session = profile?.token && profile?.event
+    ? { athlete_token: profile.token, athlete_event: profile.event } : null;
+  clearAthleteView();
   await showBoard(true);
   await showOwn(true);
 });
@@ -289,51 +276,28 @@ const openRanking = action(async () => {
 if (adminPortal) el('rankLaunch').onclick = openRanking;
 else document.addEventListener('ftb-ranking-open', openRanking);
 el('rankClose').onclick = () => dialog.close();
-if (!adminPortal) el('switch')?.addEventListener('click', clearAccess);
+el('rankGoAthlete').onclick = () => {
+  dialog.close();
+  show('athlete');
+  requestAnimationFrame(() => {
+    const panel = el('registerPanel');
+    if (!panel.hidden) {
+      panel.scrollIntoView({ block: 'start' });
+      el('athExistingFTB')?.focus({ preventScroll: true });
+    } else {
+      el('profile').scrollIntoView({ block: 'start' });
+    }
+  });
+};
 el('rankMore').onclick = action(() => showBoard());
 el('rankOwnMore').onclick = action(() => showOwn());
 el('rankTotalsMore').onclick = action(() => showTotals());
 el('rankReviewMore').onclick = action(() => showHistory());
 setInterval(() => {
-  if (adminPortal || !dialog.open || document.hidden || busyRank || boardOffset > 50) return;
+  if (adminPortal || !dialog.open || document.hidden || busyRank || boardOffset > 50 || !sessionIsCurrent(session)) return;
   busyRank = true;
   showBoard(true).catch(() => {}).finally(() => { busyRank = false; });
 }, 30000);
-
-el('rankEmailForm').onsubmit = action(async () => {
-  const email = el('rankEmail').value.trim().toLowerCase();
-  try { sessionStorage.setItem(marker, String(Date.now())); } catch {}
-  await request('rank_otp', { email });
-  requestedEmail = email;
-  syncAthlete();
-  message.textContent = 'Se há um cadastro com este e-mail, você receberá o acesso.';
-  el('rankCode').focus();
-});
-el('rankCodeForm').onsubmit = action(async () => {
-  const code = el('rankCode');
-  try {
-    const response = await fetch(new URL('/auth/v1/verify', API), {
-      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: requestedEmail, token: code.value.trim(), type: 'email' }),
-    });
-    const result = await response.json();
-    if (!response.ok || !result.access_token) throw Error('Código inválido ou expirado. Solicite outro acesso.');
-    try { sessionStorage.removeItem(marker); } catch {}
-    setAccess(result.access_token);
-    requestedEmail = '';
-    await showBoard(true);
-    syncAthlete();
-    await showOwn(true);
-  } finally { code.value = ''; }
-});
-if (!adminPortal) {
-  window.addEventListener('ftb-ranking-auth', ({ detail }) => setAccess(detail));
-  if (window.ftbRankLink) {
-    setAccess(window.ftbRankLink);
-    delete window.ftbRankLink;
-    openRanking();
-  }
-}
 
 async function compress(file) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024) {
@@ -369,13 +333,20 @@ function ocrLibrary() {
 }
 
 async function register(fields, source, confidence) {
+  const candidate = session;
+  if (!candidate || !sessionIsCurrent(candidate)) throw Error('Acesse seu cadastro FTB TRI para registrar a atividade.');
   if (!evidence) throw Error('Selecione o print da atividade.');
   const data = validated(fields.distance, fields.duration, fields.pace, fields.date);
-  try { await request('submit', { ...data, evidence, access_token: access, source, confidence }); }
+  try { await request('submit', { ...data, evidence, ...candidate, source, confidence }); }
   catch (error) {
-    if (error.status === 401 || error.status === 403) clearAccess();
+    if (error.status === 401 && sessionIsCurrent(candidate)) {
+      session = null;
+      clearAthleteView();
+      await showBoard(true);
+    }
     throw error;
   }
+  if (!sessionIsCurrent(candidate)) return;
   resetFile();
   message.textContent = 'Atividade registrada com sucesso!';
   try {
@@ -388,14 +359,14 @@ async function register(fields, source, confidence) {
 
 photo.onchange = action(async () => {
   const file = photo.files[0];
-  const version = authVersion;
+  const candidate = session;
   resetFile();
-  if (!file || !access) return;
+  if (!file || !candidate || !sessionIsCurrent(candidate)) return;
   ocrStatus.textContent = 'Preparando o print…';
   let image;
   try { image = await compress(file); }
   catch { ocrStatus.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; return; }
-  if (version !== authVersion) return;
+  if (!sessionIsCurrent(candidate)) return;
   evidence = image.url.split(',')[1];
   preview.src = image.url;
   preview.hidden = false;
@@ -416,12 +387,12 @@ photo.onchange = action(async () => {
     read = readStrava(result.data.text);
     confidence = Math.floor(result.data.confidence);
   } catch {
-    if (version !== authVersion) return;
+    if (!sessionIsCurrent(candidate)) return;
     ocrStatus.textContent = 'Não foi possível ler o print. Escolha outro ou informe os dados.';
     correction.hidden = false;
     return;
   } finally { if (worker) await worker.terminate().catch(() => {}); }
-  if (version !== authVersion) return;
+  if (!sessionIsCurrent(candidate)) return;
   for (const [key, field] of Object.entries(inputs)) field.value = read[key];
   inputs.date.max = activityDay();
   if (confidence >= 80 && validDate(read.date) &&
