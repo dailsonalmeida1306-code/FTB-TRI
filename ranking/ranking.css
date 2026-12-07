@@ -28,7 +28,16 @@
 .rank-metrics{display:block;font-size:12px;color:#dfd2df;line-height:1.6}
 #rankDialog img{display:block;max-width:100%;max-height:55dvh;margin:10px 0;border-radius:8px;object-fit:contain}
 .rank-review button{margin:4px 5px 0 0}
-body[data-portal="admin"]:not([data-authorized="yes"]) #rankLaunch,body[data-portal="athlete"]:not([data-page="athlete"]) #rankLaunch{display:none}
+body[data-portal="admin"]:not([data-authorized="yes"]) #rankLaunch{display:none}
 .rank-launch{margin:10px 0 16px}
 @media(max-width:360px){.rank-content{padding:12px}#rankPodium li{padding:7px}.rank-fields{gap:5px}}
 
+#rankPodium .rank-self,#rankRows .rank-self{background:#3c1724;border-color:#ff5674}
+#rankMine{font-weight:750;color:#ffb4c1}
+.rank-file{padding:10px 12px;border:1px dashed #c67484;border-radius:10px;background:#30202a}
+.rank-list{padding:0;list-style:none}
+.rank-list li{padding:8px 0;border-bottom:1px solid #ffffff22}
+#rankDialog .rank-section-title{margin-top:20px}
+#rankDialog .rank-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rankDialog .rank-edit{margin-top:12px}
+#rankDialog .rank-edit button{grid-column:1/-1}

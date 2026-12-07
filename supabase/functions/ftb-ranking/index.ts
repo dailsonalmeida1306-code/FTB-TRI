@@ -9,8 +9,8 @@ const uuid = (value: unknown): value is string =>
   typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-const metrics = "distance_m,duration_s,pace_s";
-const columns = "id,athlete_name,status,revision," + metrics;
+const metrics = "distance_m,duration_s,pace_s,activity_date";
+const activityFields = "id,revision,source,legacy_status,created_at,updated_at,deleted_at," + metrics;
 
 class HttpError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -47,6 +47,24 @@ async function input(req: Request) {
   } catch { throw new HttpError("Dados inválidos."); }
 }
 
+function activityData(x: Record<string, unknown>) {
+  if (!integer(x.distance, 1, 300000) || !integer(x.duration, 1, 172800) || !integer(x.pace, 30, 7200)) {
+    throw new HttpError("Confira distância, tempo e pace.");
+  }
+  const expected = x.duration * 1000 / x.distance;
+  if (Math.abs(x.pace - expected) > Math.max(12, expected * 0.07)) {
+    throw new HttpError("Distância, tempo e pace não correspondem. Confira o print.");
+  }
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const date = x.date;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < "2009-01-01" || date > today) {
+    throw new HttpError("Confira a data da atividade.");
+  }
+  const parsed = new Date(date + "T00:00:00Z");
+  if (isNaN(+parsed) || parsed.toISOString().slice(0, 10) !== date) throw new HttpError("Data inválida.");
+  return { distance_m: x.distance, duration_s: x.duration, pace_s: x.pace, activity_date: date };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ error: "Método inválido." }, 405);
@@ -63,6 +81,7 @@ Deno.serve(async (req) => {
     const headers: Record<string, string> = { apikey: service, "Content-Type": "application/json", Prefer: "return=representation" };
     if (!service.startsWith("sb_secret_")) headers.Authorization = "Bearer " + service;
     const x = await input(req);
+    const table = "ftb_rank_activities";
 
     async function db(path: string, method = "GET", data?: object) {
       const res = await fetch(url + "/rest/v1/" + path, {
@@ -70,19 +89,21 @@ Deno.serve(async (req) => {
       });
       const result = await res.json();
       if (!res.ok) {
-        const conflicts: Record<string, string> = {
-          training_closed: "O envio para este treino está encerrado.",
-          already_approved: "Este resultado já foi aprovado.",
-          registration_required: "Seu cadastro precisa pertencer ao evento do treino.",
-        };
-        if (Object.hasOwn(conflicts, result.message)) throw new HttpError(conflicts[result.message], 409);
+        if (result.code === "23505") throw new HttpError("Esta atividade já está registrada.", 409);
         console.error("FTB Ranking PostgREST:", res.status, result.code);
         throw new Error("Falha do banco de dados");
       }
       return result;
     }
 
-    async function registeredAthlete(event: string) {
+    async function registration(email: string) {
+      const query = new URLSearchParams({ select: "name,event_id", email: "eq." + email,
+        order: "created_at.desc,id", limit: "1" });
+      const [athlete] = await db("ftb_participants?" + query);
+      return athlete;
+    }
+
+    async function athlete() {
       if (typeof x.access_token !== "string" || x.access_token.length > 4096) {
         throw new HttpError("Confirme seu e-mail para continuar.", 401);
       }
@@ -94,21 +115,24 @@ Deno.serve(async (req) => {
       if (!user.email_confirmed_at || typeof user.email !== "string") {
         throw new HttpError("Confirme seu e-mail para continuar.", 401);
       }
-      const query = new URLSearchParams({ select: "id", event_id: "eq." + event,
-        email: "eq." + user.email.trim().toLowerCase(), limit: "1" });
-      const [athlete] = await db("ftb_participants?" + query);
-      if (!athlete) throw new HttpError("Cadastro FTB não encontrado para este evento.", 403);
-      return athlete.id;
+      const key = user.email.trim().toLowerCase();
+      const registered = await registration(key);
+      if (!registered) throw new HttpError("Cadastro FTB não encontrado para este e-mail.", 403);
+      return { key, name: registered.name };
+    }
+
+    async function legacy(action: string, args: object) {
+      return fetch(url + "/functions/v1/ftb-dados", {
+        method: "POST", headers: { apikey: publicKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...args }),
+      });
     }
 
     async function administrator() {
       if (typeof x.secret !== "string" || !/^[a-f0-9]{64}$/.test(x.secret)) {
         throw new HttpError("Acesso ADM necessário.", 403);
       }
-      const res = await fetch(url + "/functions/v1/ftb-dados", {
-        method: "POST", headers: { apikey: publicKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "admin_status", secret: x.secret }),
-      });
+      const res = await legacy("admin_status", { secret: x.secret });
       if (res.status >= 500) throw new Error("Autorização ADM indisponível");
       const admin = await res.json();
       if (!res.ok || admin.approved !== true || !uuid(admin.request)) {
@@ -117,75 +141,74 @@ Deno.serve(async (req) => {
       return admin.request;
     }
 
-    if (x.action === "trainings") {
-      if (!uuid(x.event)) throw new HttpError("Evento inválido.");
-      return reply(await db("ftb_rank_trainings?event_id=eq." + x.event + "&order=opens_at.desc,id"));
-    }
-    if (x.action === "board") {
-      if (!uuid(x.training) || !integer(x.offset, 0, 1000000)) throw new HttpError("Treino inválido.");
-      const rows = await db("ftb_rank_entries?select=athlete_name," + metrics +
-        "&status=eq.approved&training_id=eq." + x.training +
-        "&order=distance_m.desc,duration_s.asc,created_at.asc,id.asc&limit=51&offset=" + x.offset);
-      return reply({ rows: rows.slice(0, 50), more: rows.length > 50 });
-    }
-    if (x.action === "mine" || x.action === "submit") {
-      if (!uuid(x.training)) throw new HttpError("Treino inválido.");
-      const [training] = await db("ftb_rank_trainings?select=event_id&id=eq." + x.training);
-      if (!training) throw new HttpError("Treino não encontrado.", 404);
-      const athlete = await registeredAthlete(training.event_id);
-      if (x.action === "mine") {
-        const [row] = await db("ftb_rank_entries?select=status," + metrics +
-          "&training_id=eq." + x.training + "&athlete_id=eq." + athlete);
-        return reply(row ?? null);
-      }
-      if (!integer(x.distance, 1, 300000) || !integer(x.duration, 1, 172800) ||
-          !integer(x.pace, 1, 36000)) throw new HttpError("Confira a distância, o tempo e o pace.");
-      await db("rpc/ftb_rank_submit", "POST", {
-        p_training: x.training, p_athlete: athlete, p_distance: x.distance, p_duration: x.duration,
-        p_pace: x.pace, p_evidence: evidence(x.evidence),
-      });
-      return reply({ status: "pending" }, 201);
+    function offset() {
+      if (!integer(x.offset, 0, 1000000)) throw new HttpError("Página inválida.");
+      return x.offset;
     }
 
-    if (!["save_training", "entries", "evidence", "review"].includes(x.action)) {
+    if (x.action === "rank_otp") {
+      const email = typeof x.email === "string" ? x.email.trim().toLowerCase() : "";
+      if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new HttpError("Confira o e-mail cadastrado.");
+      }
+      const registered = await registration(email);
+      if (registered) await legacy("athlete_otp", { email, event: registered.event_id });
+      return reply({ ok: true });
+    }
+
+    if (x.action === "board") {
+      const person = x.access_token ? await athlete() : null;
+      const board = await db("rpc/ftb_rank_permanent_board", "POST", {
+        p_viewer: person?.key ?? null, p_offset: offset(),
+      });
+      return reply({ ...board, name: person?.name ?? null });
+    }
+    if (x.action === "mine") {
+      const person = await athlete();
+      const query = new URLSearchParams({ select: metrics,
+        athlete_key: "eq." + person.key, deleted_at: "is.null",
+        or: "(legacy_status.is.null,legacy_status.eq.approved)",
+        order: "activity_date.desc.nullslast,created_at.desc,id", limit: "51", offset: String(offset()) });
+      const rows = await db(table + "?" + query);
+      return reply({ rows: rows.slice(0, 50), more: rows.length > 50 });
+    }
+    if (x.action === "submit") {
+      const person = await athlete();
+      const data = activityData(x);
+      if (x.source !== "manual" && !(x.source === "ocr" && integer(x.confidence, 80, 100))) {
+        throw new HttpError("Confira as informações lidas e corrija os campos indicados.");
+      }
+      await db(table + "?select=id", "POST", {
+        ...data, athlete_key: person.key, athlete_name: person.name,
+        evidence: evidence(x.evidence), source: x.source,
+      });
+      return reply({ registered: true }, 201);
+    }
+
+    if (!["admin_history", "admin_totals", "evidence", "edit", "delete"].includes(x.action)) {
       throw new HttpError("Ação inválida.");
     }
     const reviewer = await administrator();
-    if (x.action === "save_training") {
-      const title = typeof x.title === "string" ? x.title.trim() : "";
-      const opens = typeof x.opens_at === "string" ? Date.parse(x.opens_at) : NaN;
-      const closes = x.closes_at === null ? null : typeof x.closes_at === "string" ? Date.parse(x.closes_at) : NaN;
-      if (!title || title.length > 120 || !Number.isFinite(opens) ||
-          (closes !== null && (!Number.isFinite(closes) || closes <= opens)) || typeof x.is_open !== "boolean" ||
-          !(uuid(x.training) || (x.training === null && uuid(x.event)))) throw new HttpError("Confira os dados do treino.");
-      const data = { title, opens_at: new Date(opens).toISOString(),
-        closes_at: closes === null ? null : new Date(closes).toISOString(), is_open: x.is_open };
-      const [saved] = x.training
-        ? await db("ftb_rank_trainings?id=eq." + x.training, "PATCH", data)
-        : await db("ftb_rank_trainings", "POST", { ...data, event_id: x.event });
-      if (!saved) throw new HttpError("Treino não encontrado.", 404);
-      return reply(saved);
-    }
-    if (x.action === "entries") {
-      if (!uuid(x.training) || !integer(x.offset, 0, 1000000) ||
-          !["pending", "approved", "rejected"].includes(x.status)) throw new HttpError("Filtro inválido.");
-      const rows = await db("ftb_rank_entries?select=" + columns + "&training_id=eq." + x.training +
-        "&status=eq." + x.status + "&order=created_at.asc,id.asc&limit=51&offset=" + x.offset);
+    if (x.action === "admin_totals") return reply(await db("rpc/ftb_rank_admin_totals", "POST", { p_offset: offset() }));
+    if (x.action === "admin_history") {
+      const rows = await db(table + "?select=athlete_name," + activityFields +
+        "&order=created_at.desc,id&limit=51&offset=" + offset());
       return reply({ rows: rows.slice(0, 50), more: rows.length > 50 });
     }
-    if (!uuid(x.entry) || !integer(x.revision, 1, 2147483647)) throw new HttpError("Envio inválido.");
-    const current = "ftb_rank_entries?id=eq." + x.entry + "&revision=eq." + x.revision;
+    if (!uuid(x.entry) || !integer(x.revision, 1, 2147483646)) throw new HttpError("Atividade inválida.");
+    const current = table + "?id=eq." + x.entry + "&revision=eq." + x.revision;
     if (x.action === "evidence") {
       const [row] = await db(current + "&select=evidence");
-      if (!row) throw new HttpError("O envio mudou. Atualize a lista.", 409);
+      if (!row) throw new HttpError("A atividade mudou. Atualize a lista.", 409);
       return reply(row);
     }
-    if (!["approved", "rejected"].includes(x.status)) throw new HttpError("Revisão inválida.");
-    const [reviewed] = await db(current + "&status=eq.pending&select=id,status", "PATCH", {
-      status: x.status, reviewed_at: new Date().toISOString(), reviewer_id: reviewer,
+    const now = new Date().toISOString();
+    const change = x.action === "edit" ? activityData(x) : { deleted_at: now };
+    const [updated] = await db(current + "&deleted_at=is.null&select=id", "PATCH", {
+      ...change, updated_at: now, updated_by: reviewer, revision: x.revision + 1,
     });
-    if (!reviewed) throw new HttpError("O envio mudou. Atualize a lista.", 409);
-    return reply(reviewed);
+    if (!updated) throw new HttpError("A atividade mudou. Atualize a lista.", 409);
+    return reply({ updated: true });
   } catch (error) {
     if (error instanceof HttpError) return reply({ error: error.message }, error.status);
     console.error("FTB Ranking:", error instanceof Error ? error.message : "erro interno");

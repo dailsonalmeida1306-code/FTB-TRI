@@ -1,252 +1,312 @@
-import { distanceMeters, timeSeconds, timeLabel, readStrava } from './metrics.mjs';
+import { distanceMeters, timeSeconds, timeLabel, readStrava, activityDay, validDate, consistent } from './metrics.mjs';
 
 const el = id => document.getElementById(id);
 const dialog = el('rankDialog');
 const adminPortal = document.body.dataset.portal === 'admin';
-const selector = el('rankTraining');
 const message = el('rankMessage');
-const submission = el('rankSubmit');
 const photo = el('rankFile');
 const preview = el('rankPreview');
-const filter = el('rankFilter');
-const statusLabel = {pending: 'Em validação', approved: 'Aprovada', rejected: 'Recusada'};
+const correction = el('rankSubmit');
+const ocrStatus = el('rankOCR');
 const marker = 'ftb-ranking-email';
-let trainings = [], training = null, access = '', requestedEmail = '';
-let boardOffset = 0, reviewOffset = 0, sending = false, editing = null;
-let evidence = '', fileVersion = 0;
-let loadOCR;
+const sessionKey = 'ftb-ranking-session';
+const inputs = { distance: el('rankDistance'), duration: el('rankDuration'),
+  pace: el('rankPace'), date: el('rankDate') };
+let access = '', requestedEmail = '', evidence = '', loadOCR;
+let busyRank = false, authVersion = 0, boardOffset = 0, ownOffset = 0, totalsOffset = 0, historyOffset = 0;
+
+if (!adminPortal) {
+  try { access = sessionStorage.getItem(sessionKey) || ''; } catch {}
+}
+
+function setAccess(token) {
+  access = token;
+  authVersion++;
+  try {
+    if (token) sessionStorage.setItem(sessionKey, token);
+    else sessionStorage.removeItem(sessionKey);
+  } catch {}
+}
 
 async function request(action, payload = {}) {
-  const adminData = adminPortal && ['save_training', 'entries', 'evidence', 'review'].includes(action)
-    ? { secret: device?.secret } : {};
+  const adminData = adminPortal ? { secret: device?.secret } : {};
   const response = await fetch(new URL('ftb-ranking', API), {
     method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, ...payload, ...adminData }),
     signal: AbortSignal.timeout(20000),
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw Error(result?.error || 'Ranking indisponível. Tente novamente.');
+  if (!response.ok) {
+    const error = Error(result?.error || 'Ranking indisponível. Tente novamente.');
+    error.status = response.status;
+    throw error;
+  }
   return result;
+}
+
+function describe(error) {
+  return error.name === 'TimeoutError' ? 'Tempo de resposta excedido. Tente novamente.' : error.message;
 }
 
 function action(task) {
   return async e => {
     e?.preventDefault();
-    if (sending) return;
-    sending = true;
-    selector.disabled = filter.disabled = true;
+    if (busyRank) return;
+    busyRank = true;
     message.textContent = '';
     dialog.setAttribute('aria-busy', 'true');
+    photo.disabled = true;
     try { await task(); }
-    catch (error) {
-      message.textContent = error.name === 'TimeoutError' ? 'Tempo de resposta excedido. Tente novamente.' : error.message;
-    } finally {
-      sending = false;
-      selector.disabled = filter.disabled = false;
+    catch (error) { message.textContent = describe(error); }
+    finally {
+      busyRank = false;
+      photo.disabled = false;
       dialog.removeAttribute('aria-busy');
     }
   };
 }
 
-function element(tag, className, text) {
+function element(tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (value !== undefined) node.textContent = value;
   return node;
 }
 
-function metricLabel(row) {
-  const km = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(row.distance_m / 1000);
-  return km + ' km · ' + timeLabel(row.duration_s) + ' · ' + timeLabel(row.pace_s) + '/km';
+const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+const km = meters => decimal.format(meters / 1000) + ' km';
+
+function label(row) {
+  return km(row.distance_m) + ' · ' + timeLabel(row.duration_s) + ' · ' + timeLabel(row.pace_s) + '/km';
 }
 
-async function showBoard() {
-  const { rows, more } = await request('board', { training: training.id, offset: boardOffset });
-  if (!boardOffset) {
-    el('rankPodium').replaceChildren();
-    el('rankRows').replaceChildren();
-    if (!rows.length) el('rankRows').append(element('li', '', 'Nenhuma atividade aprovada.'));
-  }
-  rows.forEach((row, index) => {
-    const place = boardOffset + index + 1;
-    const item = element('li');
-    item.append(element('span', 'rank-place', place + 'º'),
-      element('span', 'rank-name', row.athlete_name), element('span', 'rank-metrics', metricLabel(row)));
-    el(place <= 3 ? 'rankPodium' : 'rankRows').append(item);
-  });
-  boardOffset += rows.length;
-  el('rankMore').hidden = !more;
+function dateLabel(date) {
+  return date?.split('-').reverse().join('/') || 'Data da atividade indisponível';
 }
 
-function clearPhoto() {
-  fileVersion++;
+function resetFile() {
   evidence = '';
   preview.hidden = true;
   preview.removeAttribute('src');
-  submission.reset();
-  el('rankSend').disabled = false;
-  el('rankOCR').textContent = 'Confira os valores e ajuste os campos antes de enviar.';
+  photo.value = '';
+  correction.reset();
+  correction.hidden = true;
+  ocrStatus.textContent = '';
 }
 
-function acceptsEntries(row) {
-  const now = Date.now();
-  return row.is_open && Date.parse(row.opens_at) <= now && (!row.closes_at || Date.parse(row.closes_at) > now);
-}
-
-async function showAthlete() {
-  const open = acceptsEntries(training);
-  el('rankAthlete').hidden = false;
+function syncAthlete() {
+  el('rankUpload').hidden = !access;
   el('rankEmailForm').hidden = !!access;
   el('rankCodeForm').hidden = !!access || !requestedEmail;
-  submission.hidden = true;
-  el('rankMine').textContent = open ? 'Confirme seu e-mail cadastrado para enviar e acompanhar sua atividade.' : 'Envios encerrados ou ainda não abertos.';
-  if (!access) return;
-  let row;
-  try { row = await request('mine', { training: training.id, access_token: access }); }
-  catch (error) {
-    access = '';
-    el('rankEmailForm').hidden = false;
-    throw error;
+  el('rankHistory').hidden = !access;
+}
+
+function clearAccess() {
+  setAccess('');
+  requestedEmail = '';
+  el('rankEmail').value = el('rankCode').value = '';
+  el('rankMine').textContent = '';
+  el('rankMine').hidden = true;
+  el('rankOwnRows').replaceChildren();
+  el('rankPodium').replaceChildren();
+  el('rankRows').replaceChildren();
+  try { sessionStorage.removeItem(marker); } catch {}
+  resetFile();
+  syncAthlete();
+}
+
+async function showBoard(reset = false) {
+  const version = authVersion;
+  const offset = reset ? 0 : boardOffset;
+  let result;
+  try {
+    result = await request('board', { offset, access_token: access || undefined });
+  } catch (error) {
+    if (!access || ![401, 403].includes(error.status)) throw error;
+    clearAccess();
+    await showBoard(true);
+    message.textContent = describe(error);
+    return;
   }
-  el('rankMine').textContent = row
-    ? statusLabel[row.status] + ' · ' + metricLabel(row) +
-      (open && row.status !== 'approved' ? '. Você pode substituir o envio.' : '')
-    : open ? 'Envie o print da atividade para a organização validar.' : 'Envios encerrados ou ainda não abertos.';
-  submission.hidden = !open || row?.status === 'approved';
-}
-
-function localDate(value) {
-  const date = new Date(value);
-  const parts = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date);
-  const byName = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return byName.year + '-' + byName.month + '-' + byName.day + 'T' + byName.hour + ':' + byName.minute;
-}
-
-function editTraining(row) {
-  editing = row?.id ?? null;
-  el('rankTrainingName').value = row?.title ?? '';
-  el('rankOpenAt').value = localDate(row?.opens_at ?? Date.now());
-  el('rankCloseAt').value = row?.closes_at ? localDate(row.closes_at) : '';
-  el('rankIsOpen').checked = row?.is_open ?? false;
-}
-
-async function showReview() {
-  const { rows, more } = await request('entries', { training: training.id, status: filter.value, offset: reviewOffset });
-  const list = el('rankReviewRows');
-  if (!reviewOffset) {
+  if (version !== authVersion) return;
+  const { rows, more, self, name } = result;
+  const podium = el('rankPodium'), list = el('rankRows'), mine = el('rankMine');
+  if (!offset) {
+    podium.replaceChildren();
     list.replaceChildren();
-    if (!rows.length) list.append(element('p', 'rank-note', 'Nenhuma atividade nesta situação.'));
+    if (!rows.length) list.append(element('li', '', 'Nenhuma atividade registrada.'));
+  }
+  for (const row of rows) {
+    const item = element('li', row.self ? 'rank-self' : '');
+    item.append(element('span', 'rank-place', row.position + 'º'),
+      element('span', 'rank-name', row.label), element('span', 'rank-metrics', km(row.distance_m)));
+    (row.position <= 3 ? podium : list).append(item);
+  }
+  mine.hidden = !name;
+  mine.textContent = name ? self ? 'Você · ' + name + ' · ' + self.position + 'º lugar · ' + km(self.distance_m)
+    : 'Você · ' + name + ' · Nenhuma atividade registrada' : '';
+  boardOffset = offset + rows.length;
+  el('rankMore').hidden = !more;
+}
+
+async function showOwn(reset = false) {
+  if (!access) return;
+  const version = authVersion, offset = reset ? 0 : ownOffset;
+  const { rows, more } = await request('mine', { access_token: access, offset });
+  if (version !== authVersion) return;
+  const list = el('rankOwnRows');
+  if (!offset) {
+    list.replaceChildren();
+    if (!rows.length) list.append(element('li', '', 'Nenhuma atividade registrada.'));
+  }
+  for (const row of rows) {
+    const item = element('li');
+    item.append(element('strong', '', dateLabel(row.activity_date)), element('span', 'rank-metrics', label(row)));
+    list.append(item);
+  }
+  ownOffset = offset + rows.length;
+  el('rankOwnMore').hidden = !more;
+}
+
+async function showTotals(reset = false) {
+  const offset = reset ? 0 : totalsOffset;
+  const result = await request('admin_totals', { offset });
+  const list = el('rankTotals');
+  if (!offset) list.replaceChildren();
+  el('rankTotal').textContent = km(result.distance_m) + ' no total · ' + result.activities + ' atividades';
+  for (const row of result.rows) {
+    const item = element('li');
+    item.append(element('strong', '', row.athlete_name),
+      element('span', 'rank-metrics', km(row.distance_m) + ' · ' + row.activities + ' atividades'));
+    list.append(item);
+  }
+  totalsOffset = offset + result.rows.length;
+  el('rankTotalsMore').hidden = !result.more;
+}
+
+function validated(distanceField, durationField, paceField, dateField) {
+  const distance = distanceMeters(distanceField);
+  const duration = timeSeconds(durationField);
+  const pace = timeSeconds(paceField);
+  if (!validDate(dateField) || !consistent(distance, duration, pace)) {
+    throw Error('Confira a data e se a distância, o tempo e o pace são compatíveis.');
+  }
+  return { distance, duration, pace, date: dateField };
+}
+
+function editForm(row, identifying) {
+  const form = element('form', 'rank-fields rank-edit');
+  for (const [title, name, type, value] of [
+    ['Distância (km)', 'distance', 'text', String(row.distance_m / 1000).replace('.', ',')],
+    ['Tempo', 'duration', 'text', timeLabel(row.duration_s)], ['Pace (/km)', 'pace', 'text', timeLabel(row.pace_s)],
+    ['Data', 'date', 'date', row.activity_date || ''],
+  ]) {
+    const label = element('label', '', title);
+    const input = element('input');
+    input.name = name;
+    input.type = type;
+    input.required = true;
+    input.value = value;
+    if (type === 'date') input.max = activityDay();
+    if (name === 'distance') input.inputMode = 'decimal';
+    label.append(input);
+    form.append(label);
+  }
+  form.append(element('button', 'primary', 'Salvar correção'));
+  form.onsubmit = action(async () => {
+    const formData = new FormData(form);
+    const payload = validated(formData.get('distance'), formData.get('duration'), formData.get('pace'), formData.get('date'));
+    await request('edit', { ...identifying, ...payload });
+    await Promise.all([showTotals(true), showHistory(true)]);
+    message.textContent = 'Atividade corrigida. Classificação atualizada.';
+  });
+  return form;
+}
+
+async function showHistory(reset = false) {
+  const offset = reset ? 0 : historyOffset;
+  const { rows, more } = await request('admin_history', { offset });
+  const list = el('rankReviewRows');
+  if (!offset) {
+    list.replaceChildren();
+    if (!rows.length) list.append(element('p', 'rank-note', 'Nenhuma atividade registrada.'));
   }
   for (const row of rows) {
     const item = element('article', 'rank-review');
-    item.append(element('h4', '', row.athlete_name), element('span', 'rank-metrics', metricLabel(row)));
-    const data = { entry: row.id, revision: row.revision };
+    const state = row.deleted_at ? 'Excluída' : row.legacy_status && row.legacy_status !== 'approved'
+      ? 'Histórico do ranking anterior · Fora da classificação' : 'Contabilizada';
+    item.append(element('h4', '', row.athlete_name), element('span', 'rank-metrics', label(row)),
+      element('p', 'rank-note', dateLabel(row.activity_date) + ' · ' + state));
+    const keys = { entry: row.id, revision: row.revision };
     const proof = element('img');
-    proof.alt = 'Print do Strava enviado para validação';
+    proof.alt = 'Print do Strava enviado pelo atleta';
     proof.hidden = true;
     const show = element('button', '', 'Ver print');
     show.onclick = action(async () => {
-      const result = await request('evidence', data);
+      const result = await request('evidence', keys);
       proof.src = 'data:image/jpeg;base64,' + result.evidence;
       proof.hidden = false;
       show.hidden = true;
-      for (const button of item.querySelectorAll('[data-verdict]')) button.disabled = false;
     });
     item.append(show, proof);
-    if (row.status === 'pending') {
-      for (const [status, title] of [['approved', 'Aprovar'], ['rejected', 'Recusar']]) {
-        const button = element('button', '', title);
-        button.dataset.verdict = status;
-        button.disabled = true;
-        button.onclick = action(async () => {
-          if (!confirm(title + ' esta atividade?')) return;
-          await request('review', { ...data, status });
-          boardOffset = reviewOffset = 0;
-          await Promise.all([showBoard(), showReview()]);
-          message.textContent = 'Atividade ' + statusLabel[status].toLowerCase() + '.';
-        });
-        item.append(button);
-      }
+    if (!row.deleted_at) {
+      const edit = element('button', '', 'Corrigir atividade');
+      const remove = element('button', '', 'Excluir atividade');
+      edit.onclick = () => {
+        if (busyRank || item.querySelector('form')) return;
+        item.append(editForm(row, keys));
+        item.querySelector('input').focus();
+      };
+      remove.onclick = action(async () => {
+        if (!confirm('Excluir esta atividade da classificação?')) return;
+        await request('delete', keys);
+        await Promise.all([showTotals(true), showHistory(true)]);
+        message.textContent = 'Atividade excluída. Classificação atualizada.';
+      });
+      item.append(edit, remove);
     }
     list.append(item);
   }
-  reviewOffset += rows.length;
+  historyOffset = offset + rows.length;
   el('rankReviewMore').hidden = !more;
 }
 
-async function selectTraining() {
-  training = trainings.find(row => row.id === selector.value) ?? null;
-  boardOffset = reviewOffset = 0;
-  clearPhoto();
-  el('rankBoard').hidden = !training;
-  el('rankAthlete').hidden = true;
-  el('rankAdmin').hidden = !adminPortal;
-  el('rankReviewPanel').hidden = !training;
-  el('rankPodium').replaceChildren();
-  el('rankRows').replaceChildren();
-  el('rankReviewRows').replaceChildren();
-  el('rankMore').hidden = el('rankReviewMore').hidden = true;
-  if (adminPortal) editTraining(training);
-  if (!training) {
-    message.textContent = 'Nenhum treino disponível para este evento.';
+const openRanking = action(async () => {
+  if (adminPortal && !admin?.approved) return;
+  if (!dialog.open) dialog.showModal();
+  if (adminPortal) {
+    el('rankAdmin').hidden = false;
+    await Promise.all([showTotals(true), showHistory(true)]);
     return;
   }
-  await Promise.all([showBoard(), adminPortal ? showReview() : showAthlete()]);
-}
-
-async function refresh(preferred) {
-  if (!event?.id) throw Error('Aguarde o carregamento do evento e tente novamente.');
-  trainings = await request('trainings', { event: event.id });
-  selector.replaceChildren(...trainings.map(row => new Option(row.title, row.id)));
-  if (!trainings.length) selector.add(new Option('Nenhum treino', ''));
-  if (trainings.some(row => row.id === preferred)) selector.value = preferred;
-  await selectTraining();
-}
-
-el('rankLaunch').onclick = action(async () => {
-  if (adminPortal && !admin?.approved) throw Error('Acesso ADM necessário.');
-  if (!dialog.open) dialog.showModal();
+  el('rankAthlete').hidden = el('rankBoard').hidden = false;
   if (profile?.email && !el('rankEmail').value) el('rankEmail').value = profile.email;
-  await refresh(training?.id);
+  syncAthlete();
+  await showBoard(true);
+  await showOwn(true);
 });
+
+if (adminPortal) el('rankLaunch').onclick = openRanking;
+else document.addEventListener('ftb-ranking-open', openRanking);
 el('rankClose').onclick = () => dialog.close();
-if (!adminPortal) el('switch')?.addEventListener('click', () => {
-  access = requestedEmail = '';
-  el('rankEmail').value = el('rankCode').value = '';
-  try { sessionStorage.removeItem(marker); } catch {}
-  clearPhoto();
-});
-selector.onchange = action(selectTraining);
-el('rankMore').onclick = action(showBoard);
-filter.onchange = action(async () => {
-  reviewOffset = 0;
-  el('rankReviewRows').replaceChildren();
-  el('rankReviewMore').hidden = true;
-  await showReview();
-});
-el('rankReviewMore').onclick = action(showReview);
-el('rankNew').onclick = () => { if (!sending) { editTraining(null); el('rankTrainingName').focus(); } };
-el('rankTrainingForm').onsubmit = action(async () => {
-  const local = value => value ? new Date(value + ':00-03:00').toISOString() : null;
-  const saved = await request('save_training', {
-    training: editing, event: event.id, title: el('rankTrainingName').value,
-    opens_at: local(el('rankOpenAt').value), closes_at: local(el('rankCloseAt').value),
-    is_open: el('rankIsOpen').checked,
-  });
-  await refresh(saved.id);
-  message.textContent = 'Treino salvo.';
-});
+if (!adminPortal) el('switch')?.addEventListener('click', clearAccess);
+el('rankMore').onclick = action(() => showBoard());
+el('rankOwnMore').onclick = action(() => showOwn());
+el('rankTotalsMore').onclick = action(() => showTotals());
+el('rankReviewMore').onclick = action(() => showHistory());
+setInterval(() => {
+  if (adminPortal || !dialog.open || document.hidden || busyRank || boardOffset > 50) return;
+  busyRank = true;
+  showBoard(true).catch(() => {}).finally(() => { busyRank = false; });
+}, 30000);
 
 el('rankEmailForm').onsubmit = action(async () => {
   const email = el('rankEmail').value.trim().toLowerCase();
-  await api('athlete_otp', { event: training.event_id, email });
-  requestedEmail = email;
   try { sessionStorage.setItem(marker, String(Date.now())); } catch {}
-  el('rankCodeForm').hidden = false;
-  message.textContent = 'Se o cadastro estiver ativo, você receberá o acesso por e-mail.';
+  await request('rank_otp', { email });
+  requestedEmail = email;
+  syncAthlete();
+  message.textContent = 'Se há um cadastro com este e-mail, você receberá o acesso.';
   el('rankCode').focus();
 });
 el('rankCodeForm').onsubmit = action(async () => {
@@ -258,23 +318,22 @@ el('rankCodeForm').onsubmit = action(async () => {
     });
     const result = await response.json();
     if (!response.ok || !result.access_token) throw Error('Código inválido ou expirado. Solicite outro acesso.');
-    access = result.access_token;
-    requestedEmail = '';
     try { sessionStorage.removeItem(marker); } catch {}
-    await showAthlete();
+    setAccess(result.access_token);
+    requestedEmail = '';
+    await showBoard(true);
+    syncAthlete();
+    await showOwn(true);
   } finally { code.value = ''; }
 });
-window.addEventListener('ftb-ranking-auth', ({ detail }) => {
-  if (adminPortal) return;
-  try {
-    const started = Number(sessionStorage.getItem(marker));
-    if (!started || Date.now() - started > 3600000) return;
-    sessionStorage.removeItem(marker);
-  } catch { return; }
-  access = detail;
-  requestedEmail = '';
-  el('rankLaunch').click();
-});
+if (!adminPortal) {
+  window.addEventListener('ftb-ranking-auth', ({ detail }) => setAccess(detail));
+  if (window.ftbRankLink) {
+    setAccess(window.ftbRankLink);
+    delete window.ftbRankLink;
+    openRanking();
+  }
+}
 
 async function compress(file) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024) {
@@ -309,72 +368,78 @@ function ocrLibrary() {
   return loadOCR;
 }
 
-photo.onchange = async () => {
-  const version = ++fileVersion;
-  const file = photo.files[0];
-  const info = el('rankOCR');
-  const button = el('rankSend');
-  evidence = '';
-  preview.hidden = true;
-  preview.removeAttribute('src');
-  if (!file) {
-    button.disabled = false;
-    info.textContent = 'Selecione um print para continuar.';
-    return;
+async function register(fields, source, confidence) {
+  if (!evidence) throw Error('Selecione o print da atividade.');
+  const data = validated(fields.distance, fields.duration, fields.pace, fields.date);
+  try { await request('submit', { ...data, evidence, access_token: access, source, confidence }); }
+  catch (error) {
+    if (error.status === 401 || error.status === 403) clearAccess();
+    throw error;
   }
-  button.disabled = true;
-  info.textContent = 'Preparando o print…';
-  const fields = { distance: el('rankDistance'), duration: el('rankDuration'), pace: el('rankPace') };
-  for (const field of Object.values(fields)) field.value = '';
-  let worker;
+  resetFile();
+  message.textContent = 'Atividade registrada com sucesso!';
   try {
-    const { url, canvas } = await compress(file);
-    if (version !== fileVersion) return;
-    evidence = url.split(',')[1];
-    preview.src = url;
-    preview.hidden = false;
-    button.disabled = false;
-    info.textContent = 'Lendo o print… Você já pode preencher os campos.';
-    const ocr = await ocrLibrary();
-    if (version !== fileVersion) return;
-    worker = await ocr.createWorker(['por', 'eng'], 1, {
+    await showBoard(true);
+    await showOwn(true);
+  } catch {
+    message.textContent += ' Reabra o ranking para atualizar a lista.';
+  }
+}
+
+photo.onchange = action(async () => {
+  const file = photo.files[0];
+  const version = authVersion;
+  resetFile();
+  if (!file || !access) return;
+  ocrStatus.textContent = 'Preparando o print…';
+  let image;
+  try { image = await compress(file); }
+  catch { ocrStatus.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; return; }
+  if (version !== authVersion) return;
+  evidence = image.url.split(',')[1];
+  preview.src = image.url;
+  preview.hidden = false;
+  ocrStatus.textContent = 'Lendo a atividade…';
+  let worker, read, confidence;
+  const timeout = AbortSignal.timeout(45000);
+  const expired = new Promise((_, reject) =>
+    timeout.addEventListener('abort', () => reject(timeout.reason), { once: true }));
+  try {
+    const ocr = await Promise.race([ocrLibrary(), expired]);
+    const workerReady = ocr.createWorker(['por', 'eng'], 1, {
       workerPath: '/ranking/ocr/worker.min.js', corePath: '/ranking/ocr', langPath: '/ranking/ocr',
       workerBlobURL: false,
     });
-    if (version !== fileVersion) return;
-    const result = await worker.recognize(canvas);
-    if (version !== fileVersion) return;
-    const read = readStrava(result.data.text);
-    for (const [key, field] of Object.entries(fields)) if (!field.value) field.value = read[key];
-    if (!fields.pace.value) {
-      const distance = distanceMeters(fields.distance.value);
-      const duration = timeSeconds(fields.duration.value);
-      if (distance && duration) {
-        const estimate = Math.round(duration / (distance / 1000));
-        if (estimate >= 1 && estimate <= 36000) {
-          fields.pace.value = timeLabel(estimate);
-          info.textContent = 'Pace calculado pela distância e pelo tempo. Confira os valores antes de enviar.';
-          return;
-        }
-      }
+    workerReady.then(late => { if (timeout.aborted) return late.terminate(); }).catch(() => {});
+    worker = await Promise.race([workerReady, expired]);
+    const result = await Promise.race([worker.recognize(image.canvas), expired]);
+    read = readStrava(result.data.text);
+    confidence = Math.floor(result.data.confidence);
+  } catch {
+    if (version !== authVersion) return;
+    ocrStatus.textContent = 'Não foi possível ler o print. Escolha outro ou informe os dados.';
+    correction.hidden = false;
+    return;
+  } finally { if (worker) await worker.terminate().catch(() => {}); }
+  if (version !== authVersion) return;
+  for (const [key, field] of Object.entries(inputs)) field.value = read[key];
+  inputs.date.max = activityDay();
+  if (confidence >= 80 && validDate(read.date) &&
+      consistent(distanceMeters(read.distance), timeSeconds(read.duration), timeSeconds(read.pace))) {
+    ocrStatus.textContent = 'Registrando a atividade…';
+    try { await register(read, 'ocr', confidence); }
+    catch (error) {
+      if (error.status === 409) resetFile();
+      else if (evidence) correction.hidden = false;
+      ocrStatus.textContent = describe(error);
     }
-    info.textContent = 'Confira os valores lidos e preencha os campos em branco.';
-  } catch (error) {
-    if (version !== fileVersion) return;
-    info.textContent = evidence ? 'OCR indisponível. Preencha os campos manualmente.' : error.message;
-    button.disabled = false;
-  } finally { if (worker) await worker.terminate(); }
-};
-
-submission.onsubmit = action(async () => {
-  const distance = distanceMeters(el('rankDistance').value);
-  const duration = timeSeconds(el('rankDuration').value);
-  const pace = timeSeconds(el('rankPace').value);
-  if (!evidence || !distance || !duration || !pace || pace > 36000) {
-    throw Error('Confira o print, a distância, o tempo e o pace.');
+    return;
   }
-  await request('submit', { training: training.id, access_token: access, distance, duration, pace, evidence });
-  clearPhoto();
-  await showAthlete();
-  message.textContent = 'Atividade enviada para validação.';
+  ocrStatus.textContent = 'Confira os dados que não puderam ser validados ou escolha outro print.';
+  correction.hidden = false;
+});
+correction.onsubmit = action(async () => {
+  const fields = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
+  try { await register(fields, 'manual'); }
+  catch (error) { if (error.status === 409) resetFile(); throw error; }
 });
