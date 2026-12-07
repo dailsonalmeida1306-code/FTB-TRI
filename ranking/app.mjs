@@ -1,4 +1,5 @@
 import { distanceMeters, timeSeconds, timeLabel, readStrava, activityDay, validDate, consistent } from './metrics.mjs';
+import { renderEvolution } from './evolution.mjs';
 
 const el = id => document.getElementById(id);
 const dialog = el('rankDialog');
@@ -14,6 +15,10 @@ const inputs = { distance: el('rankDistance'), duration: el('rankDuration'),
   pace: el('rankPace'), date: el('rankDate') };
 let session = null, evidence = '', loadOCR;
 let busyRank = false, boardOffset = 0, ownOffset = 0, totalsOffset = 0, historyOffset = 0;
+let connected = false, currentView = 'rankBoard', historyReady = false;
+let personalVersion = 0, ownLoading = null, evolutionLoading = null, evolutionRows = null;
+const navigation = el('rankNav');
+const options = [...navigation.querySelectorAll('[data-rank-view]')];
 
 function sessionIsCurrent(candidate) {
   return session === candidate && (!candidate ||
@@ -103,16 +108,43 @@ function resetFile() {
   progress.hidden = true;
 }
 
-function syncAthlete(connected) {
-  el('rankUpload').hidden = !connected;
-  el('rankGuest').hidden = connected;
-  el('rankHistory').hidden = !connected;
+function renderView() {
+  for (const button of options) {
+    const view = button.dataset.rankView;
+    const active = view === currentView;
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+    el(view).hidden = !active || (!connected && view !== 'rankBoard');
+  }
+  el('rankGuest').hidden = connected || currentView === 'rankBoard';
 }
 
+function showView(view) {
+  if (currentView !== view) el('rankScroll').scrollTop = 0;
+  currentView = view;
+  renderView();
+}
+
+function syncAthlete(confirmed) {
+  connected = confirmed;
+  renderView();
+}
+
+function invalidatePersonalViews() {
+  personalVersion++;
+  historyReady = false;
+  ownLoading = evolutionLoading = evolutionRows = null;
+  el('rankOwnRows').replaceChildren();
+  el('rankOwnStatus').textContent = '';
+  el('rankOwnMore').hidden = true;
+  el('rankEvolutionStatus').textContent = '';
+  el('rankEvolution').querySelectorAll('[data-evolution-charts],[data-evolution-empty],[data-evolution-undated]')
+    .forEach(node => { node.hidden = true; });
+}
 function clearAthleteView() {
   el('rankMine').textContent = '';
   el('rankMine').hidden = true;
-  el('rankOwnRows').replaceChildren();
+  invalidatePersonalViews();
   el('rankPodium').replaceChildren();
   el('rankRows').replaceChildren();
   el('rankMore').hidden = true;
@@ -156,24 +188,72 @@ async function showBoard(reset = false) {
 }
 
 async function showOwn(reset = false) {
-  const candidate = session, offset = reset ? 0 : ownOffset;
-  if (!candidate || !sessionIsCurrent(candidate)) return;
-  const { rows, more } = await request('mine', { ...candidate, offset });
-  if (!sessionIsCurrent(candidate)) return;
-  const list = el('rankOwnRows');
-  if (!offset) {
-    list.replaceChildren();
-    if (!rows.length) list.append(element('li', '', 'Nenhuma atividade registrada.'));
+  const candidate = session, offset = reset ? 0 : ownOffset, version = personalVersion;
+  if (!candidate || !sessionIsCurrent(candidate) || ownLoading === version) return;
+  ownLoading = version;
+  const status = el('rankOwnStatus');
+  status.textContent = 'Carregando atividades…';
+  try {
+    const { rows, more } = await request('mine', { ...candidate, offset });
+    if (!sessionIsCurrent(candidate) || version !== personalVersion) return;
+    const list = el('rankOwnRows');
+    if (reset) list.replaceChildren();
+    for (const row of rows) {
+      const item = element('li', 'rank-card');
+      item.append(element('strong', '', dateLabel(row.activity_date)), element('span', 'rank-metrics', label(row)));
+      list.append(item);
+    }
+    status.textContent = !offset && !rows.length ? 'Nenhuma atividade registrada.' : '';
+    ownOffset = offset + rows.length;
+    historyReady = true;
+    el('rankOwnMore').hidden = !more;
+  } catch (error) {
+    if (version === personalVersion && sessionIsCurrent(candidate)) status.textContent = describe(error);
+  } finally {
+    if (ownLoading === version) ownLoading = null;
   }
-  for (const row of rows) {
-    const item = element('li');
-    item.append(element('strong', '', dateLabel(row.activity_date)), element('span', 'rank-metrics', label(row)));
-    list.append(item);
-  }
-  ownOffset = offset + rows.length;
-  el('rankOwnMore').hidden = !more;
 }
 
+function drawEvolution() {
+  if (evolutionRows) {
+    renderEvolution(el('rankEvolution'), evolutionRows, Number(el('rankPeriod').value), activityDay());
+  }
+}
+
+async function showEvolution() {
+  if (evolutionRows) {
+    drawEvolution();
+    return;
+  }
+  const candidate = session, version = personalVersion;
+  if (!candidate || !sessionIsCurrent(candidate) || evolutionLoading === version) return;
+  evolutionLoading = version;
+  const status = el('rankEvolutionStatus');
+  status.textContent = 'Carregando evolução…';
+  const activities = [];
+  try {
+    for (let offset = 0; ;) {
+      const { rows, more } = await request('mine', { ...candidate, offset });
+      if (version !== personalVersion || !sessionIsCurrent(candidate)) return;
+      activities.push(...rows);
+      if (!more || !rows.length) break;
+      offset += rows.length;
+    }
+    evolutionRows = activities;
+    status.textContent = '';
+    drawEvolution();
+  } catch (error) {
+    if (version === personalVersion && sessionIsCurrent(candidate)) status.textContent = describe(error);
+  } finally {
+    if (evolutionLoading === version) evolutionLoading = null;
+  }
+}
+
+async function loadPersonalView() {
+  if (!connected) return;
+  if (currentView === 'rankEvolution') await showEvolution();
+  if (currentView === 'rankHistory' && !historyReady) await showOwn(true);
+}
 async function showTotals(reset = false) {
   const offset = reset ? 0 : totalsOffset;
   const result = await request('admin_totals', { offset });
@@ -295,12 +375,14 @@ const openRanking = action(async () => {
     await Promise.all([showTotals(true), showHistory(true)]);
     return;
   }
-  el('rankAthlete').hidden = el('rankBoard').hidden = false;
+  navigation.hidden = false;
+  showView('rankBoard');
+  el('rankScroll').scrollTop = 0;
   session = profile?.token && profile?.event
     ? { athlete_token: profile.token, athlete_event: profile.event } : null;
   clearAthleteView();
   await showBoard(true);
-  await showOwn(true);
+  await loadPersonalView();
 });
 
 if (adminPortal) el('rankLaunch').onclick = openRanking;
@@ -320,11 +402,23 @@ el('rankGoAthlete').onclick = () => {
   });
 };
 el('rankMore').onclick = action(() => showBoard());
-el('rankOwnMore').onclick = action(() => showOwn());
+el('rankOwnMore').onclick = () => showOwn();
+el('rankPeriod').onchange = drawEvolution;
+for (const button of options) {
+  button.onclick = () => {
+    const view = button.dataset.rankView;
+    showView(view);
+    if (view === 'rankAthlete') {
+      if (connected && sessionIsCurrent(session) && !busyRank && !photo.disabled) photo.click();
+      return;
+    }
+    void loadPersonalView();
+  };
+}
 el('rankTotalsMore').onclick = action(() => showTotals());
 el('rankReviewMore').onclick = action(() => showHistory());
 setInterval(() => {
-  if (adminPortal || !dialog.open || document.hidden || busyRank || boardOffset > 50 || !sessionIsCurrent(session)) return;
+  if (adminPortal || !dialog.open || document.hidden || busyRank || currentView !== 'rankBoard' || boardOffset > 50 || !sessionIsCurrent(session)) return;
   busyRank = true;
   showBoard(true).catch(() => {}).finally(() => { busyRank = false; });
 }, 30000);
@@ -397,10 +491,12 @@ async function register(fields, source, confidence) {
   }
   if (!sessionIsCurrent(candidate)) return;
   resetFile();
+  invalidatePersonalViews();
+  if (currentView === 'rankAthlete') showView('rankBoard');
   message.textContent = 'Atividade registrada com sucesso!';
   try {
     await showBoard(true);
-    await showOwn(true);
+    await loadPersonalView();
   } catch {
     message.textContent += ' Reabra o ranking para atualizar a lista.';
   }
@@ -411,11 +507,13 @@ photo.onchange = action(async () => {
   const candidate = session;
   resetFile();
   if (!file || !candidate || !sessionIsCurrent(candidate)) return;
+  showView('rankAthlete');
   progress.hidden = false;
+  message.textContent = 'Processando o print…';
   ocrStatus.textContent = 'Preparando o print…';
   let image;
   try { image = await compress(file); }
-  catch { ocrStatus.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; progress.hidden = true; return; }
+  catch { message.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; progress.hidden = true; return; }
   if (!sessionIsCurrent(candidate)) return;
   evidence = image.url.split(',')[1];
   preview.src = image.url;
@@ -441,7 +539,8 @@ photo.onchange = action(async () => {
     confidence = Math.floor(result.data.confidence);
   } catch {
     if (!sessionIsCurrent(candidate)) return;
-    ocrStatus.textContent = 'Não foi possível ler o print. Escolha outro ou informe os dados.';
+    message.textContent = 'Não foi possível ler o print.';
+    ocrStatus.textContent = 'Escolha outro print ou informe os dados.';
     correction.hidden = false;
     return;
   } finally { cancel(); progress.hidden = true; if (worker) await worker.terminate().catch(() => {}); }
@@ -456,10 +555,11 @@ photo.onchange = action(async () => {
     catch (error) {
       if (error.status === 409) resetFile();
       else if (evidence) correction.hidden = false;
-      ocrStatus.textContent = describe(error);
+      message.textContent = describe(error);
     } finally { progress.hidden = true; }
     return;
   }
+  message.textContent = 'Confira o print na opção Enviar print.';
   ocrStatus.textContent = !read.date ? 'A data não pôde ser confirmada. Informe a data da atividade.'
     : 'Confira os dados que não puderam ser validados ou escolha outro print.';
   correction.hidden = false;
@@ -476,7 +576,7 @@ correction.onsubmit = action(async () => {
       resetFile();
       message.textContent = describe(error);
       await showBoard(true);
-      await showOwn(true);
+      await loadPersonalView();
     } else if (correction.hidden) {
       message.textContent = describe(error);
     } else {

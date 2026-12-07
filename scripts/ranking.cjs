@@ -3,7 +3,7 @@ const path = require('node:path');
 const root = process.argv[2] || 'site';
 const vendor = path.join(root, 'ranking', 'ocr');
 fs.mkdirSync(vendor, { recursive: true });
-for (const file of ['app.mjs', 'metrics.mjs', 'ranking.css']) {
+for (const file of ['app.mjs', 'metrics.mjs', 'evolution.mjs', 'ranking.css']) {
   fs.copyFileSync('ranking/' + file, path.join(root, 'ranking', file));
 }
 for (const file of ['tesseract.min.js', 'worker.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt']) {

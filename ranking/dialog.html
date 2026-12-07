@@ -3,17 +3,65 @@
     <h2 id="rankTitle">FTB <em>RANKING</em></h2>
     <button type="button" id="rankClose" aria-label="Fechar ranking">✕</button>
   </header>
-  <div class="rank-content">
+  <div class="rank-content" id="rankScroll">
     <p id="rankMessage" role="status" aria-live="polite"></p>
-    <section id="rankAthlete" hidden aria-labelledby="rankAthleteTitle">
-      <h3 id="rankAthleteTitle">Registrar atividade</h3>
-      <div id="rankGuest" hidden>
-        <p class="rank-note">Use a Área do Atleta para acessar seu cadastro FTB TRI.</p>
-        <button type="button" id="rankGoAthlete">Ir para a Área do Atleta</button>
+    <div id="rankGuest" class="rank-card" hidden>
+      <p class="rank-note">Acesse seu cadastro FTB TRI para registrar atividades e consultar seu desempenho.</p>
+      <button type="button" id="rankGoAthlete">Ir para a Área do Atleta</button>
+    </div>
+    <section id="rankBoard" hidden aria-labelledby="rankBoardTitle">
+      <h3 id="rankBoardTitle">Classificação acumulada</h3>
+      <p id="rankMine" class="rank-card" hidden></p>
+      <ol id="rankPodium" aria-label="Pódio"></ol>
+      <ol id="rankRows" aria-label="Classificação a partir da quarta posição"></ol>
+      <button type="button" id="rankMore" hidden>Ver mais posições</button>
+    </section>
+    <section id="rankEvolution" hidden aria-labelledby="rankEvolutionTitle">
+      <div class="rank-view-heading">
+        <h3 id="rankEvolutionTitle">Minha evolução</h3>
+        <label for="rankPeriod">Período</label>
+        <select id="rankPeriod">
+          <option value="3">3 meses</option>
+          <option value="6" selected>6 meses</option>
+          <option value="12">12 meses</option>
+        </select>
       </div>
-      <div id="rankUpload" hidden>
-        <label class="rank-file">Selecionar print do Strava<input id="rankFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
-        <p class="rank-note">Escolha um print com a data, distância, tempo de atividade e pace.</p>
+      <p id="rankEvolutionStatus" class="rank-note" role="status"></p>
+      <p class="rank-note" data-evolution-empty hidden>As atividades com data aparecem aqui após o registro.</p>
+      <p class="rank-note" data-evolution-undated hidden></p>
+      <div class="rank-charts" data-evolution-charts hidden>
+        <figure class="rank-card">
+          <figcaption>Quilometragem acumulada</figcaption>
+          <canvas width="640" height="250" data-chart="accumulated" role="img" aria-label="Quilometragem acumulada ao fim de cada mês"></canvas>
+        </figure>
+        <figure class="rank-card">
+          <figcaption>Distância por mês</figcaption>
+          <canvas width="640" height="250" data-chart="distance" role="img" aria-label="Distância percorrida em cada mês"></canvas>
+        </figure>
+        <figure class="rank-card">
+          <figcaption>Evolução do pace</figcaption>
+          <p class="rank-note" data-evolution-no-pace hidden>Nenhuma atividade no período selecionado.</p>
+          <canvas width="640" height="250" data-chart="pace" role="img" aria-label="Pace médio mensal, calculado pelo tempo total dividido pela distância"></canvas>
+        </figure>
+        <details class="rank-card">
+          <summary>Ver dados dos gráficos</summary>
+          <table>
+            <thead><tr><th scope="col">Mês</th><th scope="col">Distância</th><th scope="col">Acumulado</th><th scope="col">Pace</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+    <section id="rankHistory" hidden aria-labelledby="rankHistoryTitle">
+      <h3 id="rankHistoryTitle">Minhas atividades</h3>
+      <p id="rankOwnStatus" class="rank-note" role="status"></p>
+      <ul id="rankOwnRows" class="rank-list"></ul>
+      <button type="button" id="rankOwnMore" hidden>Ver mais atividades</button>
+    </section>
+    <section id="rankAthlete" hidden aria-labelledby="rankAthleteTitle">
+      <h3 id="rankAthleteTitle">Enviar print</h3>
+      <div id="rankUpload">
+        <p class="rank-note">Escolha um print do Strava com a data, distância, tempo de atividade e pace.</p>
         <p id="rankOCR" class="rank-note" role="status"></p>
         <progress id="rankProgress" aria-label="Processando print" hidden></progress>
         <img id="rankPreview" alt="Prévia do print do Strava" hidden>
@@ -30,18 +78,6 @@
         </form>
       </div>
     </section>
-    <section id="rankBoard" hidden aria-labelledby="rankBoardTitle">
-      <h3 id="rankBoardTitle">Classificação acumulada</h3>
-      <p id="rankMine" class="rank-note" hidden></p>
-      <ol id="rankPodium" aria-label="Pódio"></ol>
-      <ol id="rankRows" aria-label="Classificação a partir da quarta posição"></ol>
-      <button type="button" id="rankMore" hidden>Ver mais posições</button>
-    </section>
-    <section id="rankHistory" hidden aria-labelledby="rankHistoryTitle">
-      <h3 id="rankHistoryTitle">Minhas atividades</h3>
-      <ul id="rankOwnRows" class="rank-list"></ul>
-      <button type="button" id="rankOwnMore" hidden>Ver mais atividades</button>
-    </section>
     <section id="rankAdmin" hidden aria-labelledby="rankAdminTitle">
       <h3 id="rankAdminTitle">Quilometragem registrada</h3>
       <p id="rankTotal"></p>
@@ -52,4 +88,11 @@
       <button type="button" id="rankReviewMore" hidden>Ver mais atividades</button>
     </section>
   </div>
+  <nav id="rankNav" aria-label="Navegação do ranking" hidden>
+    <button type="button" data-rank-view="rankBoard" aria-controls="rankBoard" aria-current="page">Ranking</button>
+    <button type="button" data-rank-view="rankEvolution" aria-controls="rankEvolution">Evolução</button>
+    <button type="button" data-rank-view="rankHistory" aria-controls="rankHistory">Histórico</button>
+    <button type="button" id="rankSend" data-rank-view="rankAthlete" aria-controls="rankAthlete">Enviar print</button>
+  </nav>
+  <input id="rankFile" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-label="Selecionar print do Strava" hidden>
 </dialog>

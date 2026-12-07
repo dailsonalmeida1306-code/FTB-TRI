@@ -34,7 +34,6 @@ body[data-portal="admin"]:not([data-authorized="yes"]) #rankLaunch{display:none}
 
 #rankPodium .rank-self,#rankRows .rank-self{background:#3c1724;border-color:#ff5674}
 #rankMine{font-weight:750;color:#ffb4c1}
-.rank-file{padding:10px 12px;border:1px dashed #c67484;border-radius:10px;background:#30202a}
 .rank-list{padding:0;list-style:none}
 .rank-list li{padding:8px 0;border-bottom:1px solid #ffffff22}
 #rankDialog .rank-section-title{margin-top:20px}
@@ -45,3 +44,44 @@ body[data-portal="admin"]:not([data-authorized="yes"]) #rankLaunch{display:none}
 #rankProgress[hidden]{display:none!important}
 #rankSubmitError{color:#ffabb7;overflow-wrap:anywhere}
 #rankSubmitError:empty{display:none}
+
+/* The scroll area stays between the header and navigation in the modal. */
+body[data-portal="athlete"] #rankDialog[open]{display:flex;flex-direction:column;overflow:hidden;height:min(860px,92dvh);max-height:92dvh;background:#111113;border-color:#3d3539}
+body[data-portal="athlete"] #rankDialog .rank-header{flex:none;min-height:62px;background:#161618;border-color:#353033;overflow:visible}
+body[data-portal="athlete"] #rankScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px clamp(14px,4vw,24px) 24px;scroll-padding-block:12px}
+body[data-portal="athlete"] #rankDialog section{border:0;padding:0;margin:0}
+body[data-portal="athlete"] #rankDialog section h3{font-size:clamp(21px,5vw,26px);letter-spacing:-.035em}
+#rankMessage:empty,#rankOwnStatus:empty,#rankEvolutionStatus:empty{display:none}
+#rankMessage{margin:0 0 12px}
+#rankNav{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));margin:0;border:0;border-top:1px solid #383238;background:#161618}
+#rankNav button{padding:5px 2px;border:1px solid transparent;border-radius:9px;min-width:0;min-height:48px;background:transparent;color:#e6dfe1;font-weight:750;font-size:clamp(11px,3vw,13px);line-height:1.12}
+#rankNav button[aria-current=page]{background:#361920;color:#fff;border-color:#913045}
+#rankNav #rankSend{color:#fff;background:#bd1835;border-color:#fb3a55}
+#rankNav #rankSend[aria-current=page]{background:#d31c3c;border-color:#ff8b9d}
+#rankNav button:focus-visible,#rankClose:focus-visible{outline:2px solid #ff9ca9;outline-offset:2px}
+.rank-card{padding:13px 14px;border:1px solid #3b3237;border-radius:12px;background:#1e1b20}
+#rankMine.rank-card{border-left:3px solid #ed3151;margin:12px 0 16px;color:#fff}
+body[data-portal="athlete"] #rankPodium{align-items:end;margin-block:16px;gap:7px}
+body[data-portal="athlete"] #rankPodium li{display:grid;align-content:center;min-height:92px;margin:0;background:#221c22}
+body[data-portal="athlete"] #rankPodium li:nth-child(1){min-height:112px}
+body[data-portal="athlete"] #rankRows li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:7px}
+body[data-portal="athlete"] #rankRows li:only-child:not(:has(.rank-place)){display:block}
+body[data-portal="athlete"] #rankRows .rank-place{margin:0}
+#rankOwnRows .rank-card{padding:11px 13px;margin:7px 0}
+.rank-view-heading{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end;margin-bottom:13px}
+#rankDialog .rank-view-heading h3{grid-column:1;grid-row:1/3;margin:0}
+.rank-view-heading label{grid-column:2;font-size:11px;color:#e9dadd}
+#rankDialog .rank-view-heading select{grid-column:2;width:auto;min-width:90px;min-height:44px}
+.rank-charts{display:grid;gap:10px}
+.rank-charts figure{min-width:0;margin:0}
+.rank-charts figcaption{font-weight:800;margin:0 0 8px}
+.rank-charts canvas{display:block;width:100%;height:auto}
+.rank-charts summary{cursor:pointer;font-weight:750}
+.rank-charts table{width:100%;border-collapse:collapse;font-size:clamp(10px,2.8vw,13px);margin-top:8px}
+.rank-charts td,.rank-charts th{padding:6px 3px;text-align:right;border-bottom:1px solid #46383f}
+.rank-charts td:first-child,.rank-charts th:first-child{text-align:left}
+@media(max-width:730px){
+  body[data-portal="athlete"] #rankDialog[open]{inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}
+  body[data-portal="athlete"] #rankDialog .rank-header{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+}
+#rankNav button,.rank-charts summary{-webkit-tap-highlight-color:transparent}

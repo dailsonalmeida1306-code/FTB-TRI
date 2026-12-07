@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { summarizeActivities } from '../ranking/evolution.mjs';
 import { distanceMeters, timeSeconds, timeLabel, readStrava, validDate, consistent } from '../ranking/metrics.mjs';
 
 test('valida a correção manual e rejeita métricas incompatíveis', () => {
@@ -63,4 +64,23 @@ test('associa valores a títulos em colunas do print', () => {
   assert.deepEqual(readStrava('Distância Pace Tempo\n2,09 km 6:29/km 13:34\nTempo decorrido Elevação\n45:00 45 m\n1 de dezembro de 2025', [
     { paragraphs: [{ lines: rows }] },
   ]), { distance: '2,09', duration: '13:34', pace: '6:29', date: '2025-12-01' });
+});
+
+test('a evolução agrupa meses, preserva o acumulado anterior e pondera o pace pela distância', () => {
+  const rows = [
+    { activity_date: '2025-12-31', distance_m: 4000, duration_s: 1200 },
+    { activity_date: '2026-01-01', distance_m: 2000, duration_s: 720 },
+    { activity_date: '2026-01-24', distance_m: 6000, duration_s: 1800 },
+    { activity_date: '2026-03-03', distance_m: 3000, duration_s: 960 },
+    { activity_date: '2026-03-04', distance_m: 9000, duration_s: 3600 },
+    { activity_date: null, distance_m: 2500, duration_s: 900 },
+  ];
+  assert.deepEqual(summarizeActivities(rows, 3, '2026-03-03'), {
+    months: [
+      { key: '2026-01', distance: 8000, accumulated: 12000, pace: 315 },
+      { key: '2026-02', distance: 0, accumulated: 12000, pace: null },
+      { key: '2026-03', distance: 3000, accumulated: 15000, pace: 320 },
+    ],
+    undated: 1, dated: 4,
+  });
 });
