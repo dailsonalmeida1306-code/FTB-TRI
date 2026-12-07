@@ -14,17 +14,19 @@
       <div id="rankUpload" hidden>
         <label class="rank-file">Selecionar print do Strava<input id="rankFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <p class="rank-note">Escolha um print com a data, distância, tempo de atividade e pace.</p>
-        <img id="rankPreview" alt="Prévia do print do Strava" hidden>
         <p id="rankOCR" class="rank-note" role="status"></p>
-        <form id="rankSubmit" hidden>
+        <progress id="rankProgress" aria-label="Processando print" hidden></progress>
+        <img id="rankPreview" alt="Prévia do print do Strava" hidden>
+        <form id="rankSubmit" novalidate hidden>
           <div class="rank-fields">
             <label>Distância (km)<input id="rankDistance" inputmode="decimal" placeholder="5,25" required></label>
             <label>Tempo<input id="rankDuration" placeholder="28:15" required></label>
             <label>Pace (/km)<input id="rankPace" placeholder="5:23" required></label>
             <label>Data<input id="rankDate" type="date" min="2009-01-01" required></label>
           </div>
-          <p class="rank-note">Use mm:ss ou h:mm:ss para o tempo e o pace.</p>
-          <button class="primary wide">Registrar atividade corrigida</button>
+          <p class="rank-note">Use mm:ss ou h:mm:ss. Com dois valores coerentes, deixe o terceiro em branco para calcular.</p>
+          <p id="rankSubmitError" class="rank-note" role="alert"></p>
+          <button type="submit" class="primary wide" id="rankSubmitButton">Registrar atividade corrigida</button>
         </form>
       </div>
     </section>

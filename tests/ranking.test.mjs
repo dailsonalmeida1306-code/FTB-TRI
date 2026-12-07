@@ -35,3 +35,32 @@ test('deixa resultados ambíguos para correção manual', () => {
   assert.equal(validDate('2025-02-29', '2025-12-01'), false);
   assert.equal(validDate('2025-12-02', '2025-12-01'), false);
 });
+
+test('prioriza tempo de movimentação e ignora elevação e tempo decorrido', () => {
+  const date = '1 de dezembro de 2025\n';
+  const expected = { distance: '2,09', duration: '13:34', pace: '6:29', date: '2025-12-01' };
+  assert.deepEqual(readStrava(date + 'Distância 2 , 09 km\nTempo decorrido 45:00\nGanho de elevação 45 m\nRitmo médio 6:29/km\nTempo de movimentação 13:34'), expected);
+  assert.deepEqual(readStrava(date + '2.09 km\n45 m\n45:00\n13:34\n6:29 /km'), expected);
+  assert.equal(readStrava(date + 'Distância 2.09 km\nRitmo médio 6:29/km\nElevação 45 m\nTempo decorrido 45:00').duration, '13:33');
+  assert.equal(readStrava(date + 'Distância 2.09 km\nTempo em movimento 13:34').pace, '6:29');
+  assert.equal(readStrava(date + 'Tempo em movimento 13:34\nPace 6:29/km').distance, '2,093');
+  assert.equal(consistent(2090, 814, 389), true);
+  assert.equal(consistent(2090, 2700, 389), false);
+  const conflict = readStrava(date + 'Distância 2,09 km\nRitmo 6:29/km\nTempo de movimentação 45:00');
+  assert.equal(conflict.duration, '45:00');
+  assert.equal(consistent(distanceMeters(conflict.distance), timeSeconds(conflict.duration), timeSeconds(conflict.pace)), false);
+});
+
+test('associa valores a títulos em colunas do print', () => {
+  const rows = [
+    [0, [['Distância', 0, 70], ['Pace', 160, 210], ['Tempo', 330, 385]]],
+    [32, [['2,09', 0, 36], ['km', 42, 66], ['6:29/km', 160, 220], ['13:34', 330, 381]]],
+    [115, [['Tempo', 0, 45], ['decorrido', 52, 120], ['Elevação', 160, 240]]],
+    [148, [['45:00', 0, 53], ['45', 160, 185], ['m', 190, 207]]],
+  ].map(([y, parts]) => ({
+    bbox: { y0: y, y1: y + 20 }, words: parts.map(([text, x0, x1]) => ({ text, bbox: { x0, x1 } })),
+  }));
+  assert.deepEqual(readStrava('Distância Pace Tempo\n2,09 km 6:29/km 13:34\nTempo decorrido Elevação\n45:00 45 m\n1 de dezembro de 2025', [
+    { paragraphs: [{ lines: rows }] },
+  ]), { distance: '2,09', duration: '13:34', pace: '6:29', date: '2025-12-01' });
+});

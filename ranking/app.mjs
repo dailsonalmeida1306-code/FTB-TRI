@@ -8,6 +8,8 @@ const photo = el('rankFile');
 const preview = el('rankPreview');
 const correction = el('rankSubmit');
 const ocrStatus = el('rankOCR');
+const progress = el('rankProgress');
+const submitError = el('rankSubmitError');
 const inputs = { distance: el('rankDistance'), duration: el('rankDuration'),
   pace: el('rankPace'), date: el('rankDate') };
 let session = null, evidence = '', loadOCR;
@@ -17,14 +19,30 @@ function sessionIsCurrent(candidate) {
   return session === candidate && (!candidate ||
     (profile?.token === candidate.athlete_token && profile?.event === candidate.athlete_event));
 }
+function deadline(milliseconds) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), milliseconds);
+  return { signal: controller.signal, cancel: () => clearTimeout(timer) };
+}
+
 async function request(action, payload = {}) {
   const adminData = adminPortal ? { secret: device?.secret } : {};
-  const response = await fetch(new URL('ftb-ranking', API), {
-    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, ...payload, ...adminData }),
-    signal: AbortSignal.timeout(20000),
-  });
-  const result = await response.json().catch(() => null);
+  const timeout = deadline(20000);
+  let response, result;
+  try {
+    response = await fetch(new URL('ftb-ranking', API), {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload, ...adminData }),
+      signal: timeout.signal,
+    });
+    result = await response.json().catch(error => {
+      if (timeout.signal.aborted) throw error;
+      return null;
+    });
+  } catch (error) {
+    if (timeout.signal.aborted) throw timeout.signal.reason || error;
+    throw Error('Sem conexão com o ranking. Confira a internet e tente novamente.');
+  } finally { timeout.cancel(); }
   if (!response.ok) {
     const error = Error(result?.error || 'Ranking indisponível. Tente novamente.');
     error.status = response.status;
@@ -81,6 +99,8 @@ function resetFile() {
   correction.reset();
   correction.hidden = true;
   ocrStatus.textContent = '';
+  submitError.textContent = '';
+  progress.hidden = true;
 }
 
 function syncAthlete(connected) {
@@ -170,16 +190,26 @@ async function showTotals(reset = false) {
   el('rankTotalsMore').hidden = !result.more;
 }
 
-function validated(distanceField, durationField, paceField, dateField) {
-  const distance = distanceMeters(distanceField);
-  const duration = timeSeconds(durationField);
-  const pace = timeSeconds(paceField);
-  if (!validDate(dateField) || !consistent(distance, duration, pace)) {
-    throw Error('Confira a data e se a distância, o tempo e o pace são compatíveis.');
+function validated(distanceField, durationField, paceField, dateField, allowCalculation = false) {
+  let distance = distanceMeters(distanceField);
+  let duration = timeSeconds(durationField);
+  let pace = timeSeconds(paceField);
+  if (!validDate(dateField)) {
+    throw Error(dateField ? 'Informe uma data válida, até o dia de hoje.' : 'Informe a data da atividade.');
+  }
+  if (allowCalculation) {
+    if (!distanceField.trim() && duration && pace) distance = Math.round(duration * 1000 / pace);
+    if (!durationField.trim() && distance && pace) duration = Math.round(distance * pace / 1000);
+    if (!paceField.trim() && distance && duration) pace = Math.round(duration * 1000 / distance);
+  }
+  if (!distance || distance < 1 || distance > 300000) throw Error('Informe a distância em km, como 2,09.');
+  if (!duration || duration < 1 || duration > 172800) throw Error('Informe o tempo em mm:ss ou h:mm:ss, como 13:34.');
+  if (!pace || pace < 30 || pace > 7200) throw Error('Informe o pace por km, como 6:29.');
+  if (!consistent(distance, duration, pace)) {
+    throw Error('Distância, tempo e pace não correspondem. Confira os valores ou deixe um campo em branco para calcular.');
   }
   return { distance, duration, pace, date: dateField };
 }
-
 function editForm(row, identifying) {
   const form = element('form', 'rank-fields rank-edit');
   for (const [title, name, type, value] of [
@@ -300,17 +330,33 @@ setInterval(() => {
 }, 30000);
 
 async function compress(file) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024) {
+  const supported = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || (!file.type && /\.(png|jpe?g|webp)$/i.test(file.name));
+  if (!supported || file.size > 15 * 1024 * 1024) {
     throw Error('Escolha um print PNG, JPEG ou WebP de até 15 MB.');
   }
-  const image = await createImageBitmap(file);
+  let image;
+  try {
+    image = await createImageBitmap(file);
+  } catch {
+    const dataURL = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    image = new Image();
+    image.src = dataURL;
+    await image.decode();
+  }
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
   const canvas = document.createElement('canvas');
   try {
     const ctx = canvas.getContext('2d', { alpha: false });
     for (const max of [1800, 1400, 1000, 750]) {
-      const scale = Math.min(1, max / Math.max(image.width, image.height));
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const scale = Math.min(1, max / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -318,7 +364,7 @@ async function compress(file) {
       if (url.startsWith('data:image/jpeg;base64,') && url.length <= 1398127) return { url, canvas };
     }
     throw Error('Não foi possível reduzir o tamanho do print.');
-  } finally { image.close(); }
+  } finally { image.close?.(); }
 }
 
 function ocrLibrary() {
@@ -336,8 +382,11 @@ async function register(fields, source, confidence) {
   const candidate = session;
   if (!candidate || !sessionIsCurrent(candidate)) throw Error('Acesse seu cadastro FTB TRI para registrar a atividade.');
   if (!evidence) throw Error('Selecione o print da atividade.');
-  const data = validated(fields.distance, fields.duration, fields.pace, fields.date);
-  try { await request('submit', { ...data, evidence, ...candidate, source, confidence }); }
+  const data = validated(fields.distance, fields.duration, fields.pace, fields.date, source === 'manual');
+  try {
+    const saved = await request('submit', { ...data, evidence, ...candidate, source, confidence });
+    if (saved?.registered !== true) throw Error('O servidor não confirmou o registro. Atualize o ranking antes de reenviar.');
+  }
   catch (error) {
     if (error.status === 401 && sessionIsCurrent(candidate)) {
       session = null;
@@ -362,17 +411,18 @@ photo.onchange = action(async () => {
   const candidate = session;
   resetFile();
   if (!file || !candidate || !sessionIsCurrent(candidate)) return;
+  progress.hidden = false;
   ocrStatus.textContent = 'Preparando o print…';
   let image;
   try { image = await compress(file); }
-  catch { ocrStatus.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; return; }
+  catch { ocrStatus.textContent = 'Não foi possível abrir o print. Escolha outra imagem PNG, JPEG ou WebP.'; progress.hidden = true; return; }
   if (!sessionIsCurrent(candidate)) return;
   evidence = image.url.split(',')[1];
   preview.src = image.url;
   preview.hidden = false;
   ocrStatus.textContent = 'Lendo a atividade…';
   let worker, read, confidence;
-  const timeout = AbortSignal.timeout(45000);
+  const { signal: timeout, cancel } = deadline(45000);
   const expired = new Promise((_, reject) =>
     timeout.addEventListener('abort', () => reject(timeout.reason), { once: true }));
   try {
@@ -380,37 +430,61 @@ photo.onchange = action(async () => {
     const workerReady = ocr.createWorker(['por', 'eng'], 1, {
       workerPath: '/ranking/ocr/worker.min.js', corePath: '/ranking/ocr', langPath: '/ranking/ocr',
       workerBlobURL: false,
+      logger: status => {
+        if (status.status === 'recognizing text') ocrStatus.textContent = 'Lendo o print… ' + Math.round(status.progress * 100) + '%';
+      },
     });
     workerReady.then(late => { if (timeout.aborted) return late.terminate(); }).catch(() => {});
     worker = await Promise.race([workerReady, expired]);
-    const result = await Promise.race([worker.recognize(image.canvas), expired]);
-    read = readStrava(result.data.text);
+    const result = await Promise.race([worker.recognize(image.canvas, {}, { text: true, blocks: true }), expired]);
+    read = readStrava(result.data.text, result.data.blocks);
     confidence = Math.floor(result.data.confidence);
   } catch {
     if (!sessionIsCurrent(candidate)) return;
     ocrStatus.textContent = 'Não foi possível ler o print. Escolha outro ou informe os dados.';
     correction.hidden = false;
     return;
-  } finally { if (worker) await worker.terminate().catch(() => {}); }
+  } finally { cancel(); progress.hidden = true; if (worker) await worker.terminate().catch(() => {}); }
   if (!sessionIsCurrent(candidate)) return;
   for (const [key, field] of Object.entries(inputs)) field.value = read[key];
   inputs.date.max = activityDay();
   if (confidence >= 80 && validDate(read.date) &&
       consistent(distanceMeters(read.distance), timeSeconds(read.duration), timeSeconds(read.pace))) {
+    progress.hidden = false;
     ocrStatus.textContent = 'Registrando a atividade…';
     try { await register(read, 'ocr', confidence); }
     catch (error) {
       if (error.status === 409) resetFile();
       else if (evidence) correction.hidden = false;
       ocrStatus.textContent = describe(error);
-    }
+    } finally { progress.hidden = true; }
     return;
   }
-  ocrStatus.textContent = 'Confira os dados que não puderam ser validados ou escolha outro print.';
+  ocrStatus.textContent = !read.date ? 'A data não pôde ser confirmada. Informe a data da atividade.'
+    : 'Confira os dados que não puderam ser validados ou escolha outro print.';
   correction.hidden = false;
 });
 correction.onsubmit = action(async () => {
   const fields = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
+  const button = el('rankSubmitButton');
+  submitError.textContent = '';
+  button.disabled = true;
+  button.textContent = 'Registrando…';
   try { await register(fields, 'manual'); }
-  catch (error) { if (error.status === 409) resetFile(); throw error; }
+  catch (error) {
+    if (error.status === 409) {
+      resetFile();
+      message.textContent = describe(error);
+      await showBoard(true);
+      await showOwn(true);
+    } else if (correction.hidden) {
+      message.textContent = describe(error);
+    } else {
+      submitError.textContent = describe(error);
+      submitError.scrollIntoView({ block: 'nearest' });
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Registrar atividade corrigida';
+  }
 });

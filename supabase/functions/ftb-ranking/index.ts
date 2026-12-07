@@ -52,10 +52,14 @@ function activityData(x: Record<string, unknown>) {
     throw new HttpError("Confira distância, tempo e pace.");
   }
   const expected = x.duration * 1000 / x.distance;
-  if (Math.abs(x.pace - expected) > Math.max(12, expected * 0.07)) {
+  if (Math.abs(x.pace - expected) > Math.max(4, expected * 0.02, (expected * 5 + 1000) / x.distance)) {
     throw new HttpError("Distância, tempo e pace não correspondem. Confira o print.");
   }
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const day = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const today = [day.year, day.month, day.day].join("-");
   const date = x.date;
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < "2009-01-01" || date > today) {
     throw new HttpError("Confira a data da atividade.");
@@ -87,10 +91,19 @@ Deno.serve(async (req) => {
       const res = await fetch(url + "/rest/v1/" + path, {
         headers, method, body: data ? JSON.stringify(data) : undefined,
       });
-      const result = await res.json();
+      const result = await res.json().catch(() => null);
       if (!res.ok) {
-        if (result.code === "23505") throw new HttpError("Esta atividade já está registrada.", 409);
-        console.error("FTB Ranking PostgREST:", res.status, result.code);
+        if (result?.code === "23505") throw new HttpError("Esta atividade já está registrada.", 409);
+        console.error("FTB Ranking PostgREST:", res.status, result?.code);
+        if (path.startsWith(table + "?") && method === "POST") {
+          if (res.status === 401 || res.status === 403) {
+            throw new HttpError("O serviço de gravação está sem permissão. Tente novamente mais tarde.", 503);
+          }
+          if (result?.code === "23514" || result?.code === "22001") {
+            throw new HttpError("O Supabase recusou os dados ou o tamanho do print. Confira as informações.", 422);
+          }
+          throw new HttpError("Não foi possível gravar a atividade e o print no Supabase. Tente novamente.", 503);
+        }
         throw new Error("Falha do banco de dados");
       }
       return result;
@@ -155,10 +168,11 @@ Deno.serve(async (req) => {
       if (x.source !== "manual" && !(x.source === "ocr" && integer(x.confidence, 80, 100))) {
         throw new HttpError("Confira as informações lidas e corrija os campos indicados.");
       }
-      await db(table + "?select=id", "POST", {
+      const [saved] = await db(table + "?select=id", "POST", {
         ...data, athlete_key: person.key, athlete_name: person.name,
         evidence: evidence(x.evidence), source: x.source,
       });
+      if (!saved?.id) throw new HttpError("A gravação ainda não foi confirmada. Atualize o ranking antes de reenviar.", 503);
       return reply({ registered: true }, 201);
     }
 
