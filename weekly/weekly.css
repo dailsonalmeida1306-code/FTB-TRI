@@ -46,3 +46,6 @@ body.weekly-admin #weeklyAdmin{padding:4px 0 15px}
 #weeklyDraw{width:100%}
 #weeklyAdminStatus{min-height:2.5em;color:#ffd1d9}
 @media(prefers-reduced-motion:reduce){.weekly-scene *,.weekly-playing::after{animation:none!important}.weekly-ball{display:none}.weekly-animated{visibility:hidden!important}}
+.weekly-ticket{box-sizing:border-box;width:min(100%,355px);display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 0;padding:9px 15px;border:1px solid #a83448;border-radius:10px;background:#241017;color:#fff}
+.weekly-ticket span{font-weight:750;color:#ffccd4}
+.weekly-ticket strong{font-size:clamp(24px,8vw,35px);line-height:1;font-variant-numeric:tabular-nums}

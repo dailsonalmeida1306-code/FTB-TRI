@@ -1,10 +1,24 @@
-import { weeklyRequest, drawAge, drawWindow } from './api.mjs';
+import { weeklyRequest, drawAge, drawWindow, ticketExpiry } from './api.mjs';
 
 const el = id => document.getElementById(id);
 const scene = el('weeklyScene'), animation = el('weeklyAnimation'), ball = el('weeklyBall');
 const form = el('weeklyRegistrationForm'), modal = el('weeklyRegistration');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let currentDraw, currentWinner, initialized = false, timer, registered = false;
+const ticketKey = 'ftb-weekly-ticket-v1';
+let currentDraw, currentWinner, initialized = false, timer, state, ticket;
+try { ticket = JSON.parse(localStorage.getItem(ticketKey)); } catch {}
+
+function renderTicket() {
+  const expires = ticketExpiry(state.server_time);
+  if (ticket && (!Number.isSafeInteger(ticket.number) || ticket.number < 1 ||
+      !Number.isFinite(expires) || ticket.expires !== expires || Date.parse(state.server_time) >= expires)) {
+    ticket = undefined;
+    try { localStorage.removeItem(ticketKey); } catch {}
+  }
+  el('weeklyPersonalTicket').hidden = !ticket;
+  el('weeklyPersonalNumber').textContent = ticket?.number ?? '';
+  el('weeklyJoin').hidden = !state.registration_open || !!ticket;
+}
 
 function celebrate() {
   if (reduced.matches || document.hidden) return;
@@ -21,8 +35,9 @@ function celebrate() {
   setTimeout(() => layer.replaceChildren(), 1800);
 }
 
-function render(state) {
-  el('weeklyJoin').hidden = !state.registration_open || registered;
+function render(nextState) {
+  state = nextState;
+  renderTicket();
   if (!state.registration_open && modal.open) modal.close();
   const age = drawAge(state);
   const playing = age < drawWindow && state.draw?.id !== state.winner?.id;
@@ -79,9 +94,9 @@ form.onsubmit = async event => {
   submit.disabled = true;
   try {
     const number = await weeklyRequest('register', { name: fields.get('name'), email: fields.get('email'), consent: fields.has('consent') });
-    registered = true;
-    el('weeklyFeedback').textContent = 'Inscrição confirmada. Seu número é ' + number + '.';
-    el('weeklyJoin').hidden = true;
+    ticket = { number, expires: ticketExpiry(state.server_time) };
+    try { localStorage.setItem(ticketKey, JSON.stringify(ticket)); } catch {}
+    renderTicket();
     form.reset();
     modal.close();
   } catch (failure) { error.textContent = failure.message; }

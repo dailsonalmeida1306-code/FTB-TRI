@@ -25,3 +25,11 @@ export const drawWindow = 5000;
 export const drawAge = state => state.draw
   ? Date.parse(state.server_time) - Date.parse(state.draw.starts_at) : Infinity;
 
+
+// America/Belem uses UTC−03:00. The cleanup job becomes eligible at
+// midnight Saturday local time, or 03:00 UTC.
+export function ticketExpiry(serverTime) {
+  const belem = new Date(Date.parse(serverTime) - 3 * 3600000);
+  const monday = (belem.getUTCDay() + 6) % 7;
+  return Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 5 - monday, 3);
+}
