@@ -43,11 +43,11 @@ Deno.serve(async request => {
       if (name.length < 2 || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({error:"Informe o nome completo e um e-mail válido."},400);
       }
-      const {data} = await db("rpc/ftb_special_register","POST",{p_event:slug,p_name:name,p_email:email});
-      if (data === "closed") return json({error:"As inscrições estão encerradas."},409);
-      if (data === "duplicate") return json({duplicate:true});
-      if (data !== "registered") throw Error("Resposta inesperada");
-      return json({registered:true},201);
+      const {data} = await db("rpc/ftb_special_register_ticket","POST",{p_event:slug,p_name:name,p_email:email});
+      if (data.outcome === "closed") return json({error:"As inscrições estão encerradas."},409);
+      if (data.outcome === "duplicate") return json({duplicate:true,ticket:data.ticket,server_time:data.server_time});
+      if (data.outcome !== "registered") throw Error("Resposta inesperada");
+      return json({registered:true,ticket:data.ticket,server_time:data.server_time},201);
     }
     if (!["list","open","attendance"].includes(input?.action)) return json({error:"Operação inválida."},400);
     if (typeof input.secret !== "string" || !/^[a-f0-9]{64}$/.test(input.secret)) return json({error:"Acesso ADM necessário."},403);

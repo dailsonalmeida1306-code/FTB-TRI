@@ -8,6 +8,17 @@ const ticketKey = 'ftb-weekly-ticket-v1';
 let currentDraw, currentWinner, initialized = false, timer, state, ticket;
 try { ticket = JSON.parse(localStorage.getItem(ticketKey)); } catch {}
 
+function saveTicket(number, serverTime) {
+  ticket = { number, expires: ticketExpiry(serverTime) };
+  try { localStorage.setItem(ticketKey, JSON.stringify(ticket)); } catch {}
+  if (state) renderTicket();
+}
+
+document.addEventListener('ftb-weekly-ticket', event => {
+  const {number, serverTime} = event.detail;
+  if (Number.isSafeInteger(number) && number > 0) saveTicket(number, serverTime);
+});
+
 function renderTicket() {
   const expires = ticketExpiry(state.server_time);
   if (ticket && (!Number.isSafeInteger(ticket.number) || ticket.number < 1 ||
@@ -94,9 +105,7 @@ form.onsubmit = async event => {
   submit.disabled = true;
   try {
     const number = await weeklyRequest('register', { name: fields.get('name'), email: fields.get('email'), consent: fields.has('consent') });
-    ticket = { number, expires: ticketExpiry(state.server_time) };
-    try { localStorage.setItem(ticketKey, JSON.stringify(ticket)); } catch {}
-    renderTicket();
+    saveTicket(number, state.server_time);
     form.reset();
     modal.close();
   } catch (failure) { error.textContent = failure.message; }

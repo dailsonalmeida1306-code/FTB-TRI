@@ -37,6 +37,17 @@ form.onsubmit = async event => {
       note.textContent = 'Você está dentro do nosso Treinão de Natal. Esperamos por você no domingo, às 6h da manhã!';
       feedback.append(note);
     }
+    if (Number.isSafeInteger(data.ticket) && data.ticket > 0) {
+      const ticket = document.createElement('p');
+      ticket.className = 'weekly-ticket';
+      const number = document.createElement('strong');
+      number.textContent = String(data.ticket);
+      ticket.append('Seu número do sorteio', number);
+      feedback.append(ticket);
+      document.dispatchEvent(new CustomEvent('ftb-weekly-ticket', {
+        detail: {number:data.ticket, serverTime:data.server_time},
+      }));
+    }
     form.reset();
     form.hidden = true;
   } catch (error) { feedback.textContent = error.message; }
