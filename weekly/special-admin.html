@@ -1,0 +1,16 @@
+<nav id="specialTabs" aria-label="Áreas administrativas">
+  <button id="specialWeeklyTab" type="button" aria-pressed="true" aria-controls="weeklyAdmin">Sorteio semanal</button>
+  <button id="specialTab" type="button" aria-pressed="false" aria-controls="specialAdmin">Treinão de Natal</button>
+</nav>
+<section id="specialAdmin" hidden aria-labelledby="specialAdminTitle">
+  <h2 id="specialAdminTitle">Treinão de Natal</h2>
+  <p><strong id="specialCount">—</strong> inscritos · <span id="specialState">Carregando…</span></p>
+  <div class="special-controls">
+    <button type="button" id="specialToggle" disabled>Carregando inscrições</button>
+    <button type="button" id="specialPdf" disabled>Exportar lista em PDF</button>
+  </div>
+  <label for="specialSearch">Buscar por nome ou e-mail</label>
+  <input id="specialSearch" type="search" autocomplete="off">
+  <p id="specialAdminStatus" role="status"></p>
+  <ul id="specialPeople"></ul>
+</section>

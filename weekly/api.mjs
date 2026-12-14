@@ -1,11 +1,11 @@
 import { endpoint, publicKey } from './config.mjs';
 
-export async function weeklyRequest(action, fields = {}) {
+export async function weeklyRequest(action, fields = {}, target = endpoint) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   let response, result;
   try {
-    response = await fetch(endpoint, {
+    response = await fetch(target, {
       method: 'POST', headers: { apikey: publicKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...fields }), signal: controller.signal,
     });

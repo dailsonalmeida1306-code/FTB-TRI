@@ -34,7 +34,7 @@
 .weekly-consent input[type=checkbox]{padding:0;min-height:23px;accent-color:#e8284d}
 #weeklyRegistrationError{color:#ff9bac}
 #weeklyRegistrationClose{width:100%;margin-top:8px;min-height:44px;border:0;background:transparent;color:white}
-body.weekly-admin #openAdminDrawFTB,body.weekly-admin #adminNavFTB,body.weekly-admin #adminAccountShortcutFTB,body.weekly-admin .portal-intro-ftb,body.weekly-admin #adminArea>:not(#weeklyAdmin):not(#adminAccountFTB){display:none!important}
+body.weekly-admin #openAdminDrawFTB,body.weekly-admin #adminNavFTB,body.weekly-admin #adminAccountShortcutFTB,body.weekly-admin .portal-intro-ftb,body.weekly-admin #adminArea>:not(#weeklyAdmin):not(#adminAccountFTB):not(#specialTabs):not(#specialAdmin){display:none!important}
 body.weekly-admin main{max-width:670px!important;padding-bottom:30px!important}
 body.weekly-admin #adminArea:not([hidden]){display:block}
 body.weekly-admin #adminAccountFTB:not(.weekly-security-open){display:none}

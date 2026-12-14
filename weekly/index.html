@@ -4,6 +4,7 @@
 <meta name="theme-color" content="#0a090b"><title>FTB TRI | Sorteio semanal</title>
 <link rel="icon" href="/icons/ftb-192.png"><link rel="stylesheet" href="/weekly/weekly.css">
 <script type="module" src="/weekly/public.mjs"></script>
+<link rel="stylesheet" href="/weekly/special.css"><script type="module" src="/weekly/special-public.mjs"></script>
 </head><body class="weekly-public">
 <main class="weekly-stage">
   <header class="weekly-brand" aria-label="FTB TRI"><span>FTB</span> <em>TRI</em></header>
@@ -21,6 +22,12 @@
     <span>Seu número da semana</span>
     <strong id="weeklyPersonalNumber"></strong>
   </aside>
+  <section id="specialCard" aria-labelledby="specialTitle">
+    <span class="special-date">✦ Domingo, 20/12/2026 · 06h</span>
+    <h1 id="specialTitle">Treinão de Natal FTB TRI</h1>
+    <button type="button" id="specialJoin" class="weekly-main-button" disabled>FAZER MINHA INSCRIÇÃO</button>
+    <p id="specialStatus" role="status"></p>
+  </section>
 </main>
 <dialog id="weeklyRegistration" aria-labelledby="weeklyRegistrationTitle">
   <form id="weeklyRegistrationForm">
@@ -32,5 +39,15 @@
     <button type="submit" class="weekly-main-button">Confirmar inscrição</button>
     <button id="weeklyRegistrationClose" type="button">Voltar</button>
   </form>
+</dialog>
+<dialog id="specialDialog" aria-labelledby="specialDialogTitle">
+  <h2 id="specialDialogTitle">Treinão de Natal FTB TRI</h2>
+  <form id="specialForm">
+    <label>Nome completo<input name="name" autocomplete="name" minlength="2" maxlength="120" required></label>
+    <label>E-mail<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    <button type="submit" class="weekly-main-button">CONFIRMAR INSCRIÇÃO</button>
+  </form>
+  <div id="specialFeedback" role="status" aria-live="polite"></div>
+  <button type="button" id="specialClose">Voltar</button>
 </dialog>
 </body></html>

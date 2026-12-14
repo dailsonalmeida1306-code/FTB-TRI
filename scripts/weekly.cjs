@@ -9,7 +9,7 @@ const patch = (source, from, to) => {
 };
 
 fs.mkdirSync(path.join(root, 'weekly'), { recursive: true });
-for (const file of ['weekly.css', 'public.mjs', 'admin.mjs', 'api.mjs', 'mascot.webp', 'mascot-loop.webp']) {
+for (const file of ['weekly.css', 'public.mjs', 'admin.mjs', 'api.mjs', 'mascot.webp', 'mascot-loop.webp', 'special.css', 'special-public.mjs', 'special-admin.mjs']) {
   fs.copyFileSync('weekly/' + file, path.join(root, 'weekly', file));
 }
 const legacy = read('app.js');
@@ -19,12 +19,12 @@ if (!api || !key) throw Error('Configuração pública do Supabase ausente');
 write('weekly/config.mjs', 'export const endpoint = ' + JSON.stringify(new URL('ftb-weekly', api).href) +
   ';\nexport const publicKey = ' + JSON.stringify(key) + ';\n');
 
-const maintenance = fs.readFileSync('weekly/admin.html', 'utf8');
+const maintenance = fs.readFileSync('weekly/special-admin.html', 'utf8') + fs.readFileSync('weekly/admin.html', 'utf8');
 let admin = read('admin/index.html');
 admin = patch(admin, '<body data-portal="admin"', '<body class="weekly-admin" data-portal="admin"');
-admin = patch(admin, '</head>', '<link rel="stylesheet" href="/weekly/weekly.css"><script type="module" src="/weekly/admin.mjs"></script></head>');
+admin = patch(admin, '</head>', '<link rel="stylesheet" href="/weekly/weekly.css"><script type="module" src="/weekly/admin.mjs"></script><link rel="stylesheet" href="/weekly/special.css"><script type="module" src="/weekly/special-admin.mjs"></script></head>');
 admin = patch(admin, '<div id="adminArea" hidden>', '<div id="adminArea" hidden>' + maintenance);
-write('admin/index.html', admin);
+write('admin/index.html', patch(admin, '</body>', '<div id="specialPrint"></div></body>'));
 
 // Account, password and device authorization remain on the existing portal.
 // The weekly dashboard has its own state and needs no legacy event.
