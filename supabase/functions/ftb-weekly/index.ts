@@ -7,7 +7,7 @@ const headers = {
 const json = (body: unknown, status = 200) => Response.json(body, { headers, status });
 const failures: Record<string, string> = {
   registration_closed: "As inscrições abrem na quinta-feira, no horário de Belém.",
-  draw_closed: "Os sorteios ocorrem na sexta-feira, no horário de Belém.",
+  draw_closed: "O sorteio está fechado. Consulte a data no painel.",
   draw_running: "Aguarde o fim da apresentação do sorteio atual.",
   no_participants: "Todos os inscritos disponíveis já foram sorteados.",
   "23505": "Este e-mail já está inscrito nesta semana.",

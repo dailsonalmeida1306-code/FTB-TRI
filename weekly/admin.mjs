@@ -1,4 +1,4 @@
-import { weeklyRequest, drawAge, drawWindow } from './api.mjs';
+import { weeklyRequest, drawAge, drawWindow, ticketExpiry } from './api.mjs';
 
 const el = id => document.getElementById(id);
 const button = el('weeklyDraw'), panel = el('weeklyAdmin'), status = el('weeklyAdminStatus');
@@ -17,7 +17,9 @@ function update() {
   const running = state?.draw && drawAge(state) + performance.now() - snapshotAt < drawWindow;
   button.disabled = pending || running || !state?.draw_open || !state?.available;
   if (running) status.textContent = 'Sorteio em andamento…';
-  else if (!state?.draw_open) status.textContent = 'Os sorteios ocorrem na sexta-feira, no horário de Belém.';
+  else if (!state?.draw_open) status.textContent = ticketExpiry(state?.server_time) === Date.UTC(2026, 11, 21, 3)
+    ? 'Nesta semana, o sorteio será no domingo, 20/12, no horário de Belém.'
+    : 'Os sorteios ocorrem na sexta-feira, no horário de Belém.';
   else status.textContent = state.available ? '' : 'Nenhum participante disponível.';
 }
 async function sync() {

@@ -31,5 +31,6 @@ export const drawAge = state => state.draw
 export function ticketExpiry(serverTime) {
   const belem = new Date(Date.parse(serverTime) - 3 * 3600000);
   const monday = (belem.getUTCDay() + 6) % 7;
-  return Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 5 - monday, 3);
+  const saturday = Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 5 - monday, 3);
+  return saturday === Date.UTC(2026, 11, 19, 3) ? Date.UTC(2026, 11, 21, 3) : saturday;
 }

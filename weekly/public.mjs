@@ -21,6 +21,11 @@ document.addEventListener('ftb-weekly-ticket', event => {
 
 function renderTicket() {
   const expires = ticketExpiry(state.server_time);
+  // Preserve tickets saved before this week's draw moved to Sunday.
+  if (ticket?.expires === Date.UTC(2026, 11, 19, 3) && expires === Date.UTC(2026, 11, 21, 3)) {
+    ticket.expires = expires;
+    try { localStorage.setItem(ticketKey, JSON.stringify(ticket)); } catch {}
+  }
   if (ticket && (!Number.isSafeInteger(ticket.number) || ticket.number < 1 ||
       !Number.isFinite(expires) || ticket.expires !== expires || Date.parse(state.server_time) >= expires)) {
     ticket = undefined;
