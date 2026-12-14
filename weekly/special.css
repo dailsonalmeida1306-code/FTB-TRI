@@ -26,3 +26,6 @@ body.weekly-admin #adminArea>#specialTabs,body.weekly-admin #adminArea>#specialA
   #specialPrint tr{break-inside:avoid}
 }
 #specialCard .special-confirmed{font-weight:850;color:#c0ffd6}
+.admin-section-summary{display:flex;flex-wrap:wrap;gap:4px 10px;margin:12px 0}
+.admin-section-summary>span{white-space:nowrap}
+.admin-section-summary>span+span::before{content:"·";margin-right:10px;color:#b3939d}
