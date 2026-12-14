@@ -9,14 +9,35 @@ const status = document.querySelector('#specialStatus');
 const send = form.querySelector('[type=submit]');
 const request = (action, data) => weeklyRequest(action, data, new URL('ftb-special', endpoint));
 
+const confirmationKey = 'ftb-special-confirmed-natal-2026';
+let confirmed = false;
+try { confirmed = localStorage.getItem(confirmationKey) === '1'; } catch {}
+
+function showConfirmation() {
+  join.hidden = true;
+  status.textContent = 'Inscrição confirmada!';
+  status.classList.add('special-confirmed');
+}
+
+if (confirmed) showConfirmation();
+window.addEventListener('storage', event => {
+  if (event.key === confirmationKey && event.newValue === '1') {
+    confirmed = true;
+    showConfirmation();
+  }
+});
+
 async function refresh() {
+  if (confirmed) return;
   try {
     const {open} = await request('state');
+    if (confirmed) return;
     join.disabled = !open;
     status.textContent = open ? '' : 'Inscrições encerradas.';
-  } catch { status.textContent = 'Inscrições temporariamente indisponíveis.'; }
+  } catch { if (!confirmed) status.textContent = 'Inscrições temporariamente indisponíveis.'; }
 }
 join.onclick = () => {
+  if (confirmed) return;
   form.hidden = false;
   feedback.replaceChildren();
   dialog.showModal();
@@ -29,6 +50,10 @@ form.onsubmit = async event => {
   feedback.replaceChildren();
   try {
     const data = await request('register', Object.fromEntries(new FormData(form)));
+    if (data?.registered !== true && data?.duplicate !== true) throw Error('Não foi possível confirmar sua inscrição.');
+    confirmed = true;
+    try { localStorage.setItem(confirmationKey, '1'); } catch {}
+    showConfirmation();
     const title = document.createElement('strong');
     title.textContent = data.duplicate ? 'Sua inscrição já está confirmada!' : 'Inscrição confirmada!';
     feedback.append(title);

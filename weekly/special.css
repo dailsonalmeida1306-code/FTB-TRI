@@ -25,3 +25,4 @@ body.weekly-admin #adminArea>#specialTabs,body.weekly-admin #adminArea>#specialA
   #specialPrint thead{display:table-header-group}
   #specialPrint tr{break-inside:avoid}
 }
+#specialCard .special-confirmed{font-weight:850;color:#c0ffd6}
