@@ -67,11 +67,11 @@ Deno.serve(async request => {
     if (!auth.ok || (await auth.json()).approved !== true) {
       return json({ error: "Aparelho administrativo não autorizado." }, 403);
     }
-    if (data.action === "admin_state") return await rpc("ftb_weekly_state", { p_admin: true });
+    if (data.action === "admin_state") return await rpc("ftb_weekly_natal_state", {});
     if (typeof data.id !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.id)) {
       return json({ error: "Solicitação de sorteio inválida." }, 400);
     }
-    return await rpc("ftb_weekly_draw", { p_request: data.id });
+    return await rpc("ftb_weekly_natal_draw", { p_request: data.id });
   } catch (error) {
     console.error("FTB semanal", error instanceof Error ? error.name : "erro");
     return json({ error: "Serviço temporariamente indisponível. Tente novamente." }, 503);
