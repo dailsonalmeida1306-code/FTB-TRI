@@ -9,7 +9,7 @@ const patch = (source, from, to) => {
 };
 
 fs.mkdirSync(path.join(root, 'weekly'), { recursive: true });
-for (const file of ['weekly.css', 'public.mjs', 'admin.mjs', 'api.mjs', 'mascot.webp', 'mascot-loop.webp', 'special.css', 'special-public.mjs', 'special-admin.mjs']) {
+for (const file of ['weekly.css', 'public.mjs', 'admin.mjs', 'api.mjs', 'mascot.webp', 'mascot-loop.webp', 'special.css', 'special-public.mjs', 'special-admin.mjs', 'the-best-acai.jpg', 'ponto-da-coxinha.jpg']) {
   fs.copyFileSync('weekly/' + file, path.join(root, 'weekly', file));
 }
 const legacy = read('app.js');

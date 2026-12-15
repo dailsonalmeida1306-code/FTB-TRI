@@ -29,3 +29,9 @@ body.weekly-admin #adminArea>#specialTabs,body.weekly-admin #adminArea>#specialA
 .admin-section-summary{display:flex;flex-wrap:wrap;gap:4px 10px;margin:12px 0}
 .admin-section-summary>span{white-space:nowrap}
 .admin-section-summary>span+span::before{content:"·";margin-right:10px;color:#b3939d}
+.special-support{border-top:1px solid #85415a;margin-top:16px;padding-top:13px}
+.special-support h2{margin:0 0 10px;text-align:center;text-transform:uppercase;letter-spacing:.13em;font-size:12px;color:#ffd3df}
+.special-support-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
+.special-support-grid img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:7px}
+.special-support-first{grid-area:1 / 1}
+.special-support-fourth{grid-area:2 / 2}
