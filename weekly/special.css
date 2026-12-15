@@ -32,6 +32,9 @@ body.weekly-admin #adminArea>#specialTabs,body.weekly-admin #adminArea>#specialA
 .special-support{display:grid;gap:8px;margin-top:16px}
 .special-support-master{display:grid;justify-items:center;padding:12px 8px 5px;border:1px solid #b17b3f;border-radius:12px;background:#460364}
 .special-support-master h2{margin:0;text-align:center;text-transform:uppercase;letter-spacing:.13em;font-size:12px;color:#ffdfa5}
-.special-support-master img{display:block;width:min(100%,184px);height:auto}
+.special-master-order{display:grid;justify-items:stretch;gap:8px;width:100%;margin-top:8px;color:#fff;text-decoration:none}
+.special-master-order img{display:block;width:100%;height:auto;border-radius:8px}
+.special-master-order span{display:grid;place-items:center;min-height:44px;padding:6px 10px;border-radius:8px;background:#bdf2cd;color:#113c24;text-align:center;font-size:14px;font-weight:800}
+.special-master-order:focus-visible{outline:2px solid #ffdfa5;outline-offset:3px}
 .special-support-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
 .special-support-grid img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#130d11}
