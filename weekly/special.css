@@ -34,4 +34,5 @@ body.weekly-admin #adminArea>#specialTabs,body.weekly-admin #adminArea>#specialA
 .special-support-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
 .special-support-grid img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:7px}
 .special-support-first{grid-area:1 / 1}
+.special-support-third{grid-area:2 / 1}
 .special-support-fourth{grid-area:2 / 2}
