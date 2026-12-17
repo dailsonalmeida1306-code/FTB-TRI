@@ -2,7 +2,6 @@ import { weeklyRequest, drawAge, drawWindow, ticketExpiry } from './api.mjs';
 
 const el = id => document.getElementById(id);
 const scene = el('weeklyScene'), animation = el('weeklyAnimation'), ball = el('weeklyBall');
-const form = el('weeklyRegistrationForm'), modal = el('weeklyRegistration');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const ticketKey = 'ftb-weekly-ticket-v1';
 let currentDraw, currentWinner, initialized = false, timer, state, ticket;
@@ -33,7 +32,6 @@ function renderTicket() {
   }
   el('weeklyPersonalTicket').hidden = !ticket;
   el('weeklyPersonalNumber').textContent = ticket?.number ?? '';
-  el('weeklyJoin').hidden = !state.registration_open || !!ticket;
 }
 
 function celebrate() {
@@ -54,7 +52,6 @@ function celebrate() {
 function render(nextState) {
   state = nextState;
   renderTicket();
-  if (!state.registration_open && modal.open) modal.close();
   const age = drawAge(state);
   const playing = age < drawWindow && state.draw?.id !== state.winner?.id;
   if (playing && currentDraw !== state.draw.id) {
@@ -99,21 +96,4 @@ async function sync() {
   } finally { timer = setTimeout(sync, document.hidden ? 8000 : 1100); }
 }
 
-el('weeklyJoin').onclick = () => modal.showModal();
-el('weeklyRegistrationClose').onclick = () => modal.close();
-form.onsubmit = async event => {
-  event.preventDefault();
-  const submit = form.querySelector('[type=submit]');
-  if (submit.disabled) return;
-  const fields = new FormData(form), error = el('weeklyRegistrationError');
-  error.textContent = '';
-  submit.disabled = true;
-  try {
-    const number = await weeklyRequest('register', { name: fields.get('name'), email: fields.get('email'), consent: fields.has('consent') });
-    saveTicket(number, state.server_time);
-    form.reset();
-    modal.close();
-  } catch (failure) { error.textContent = failure.message; }
-  finally { submit.disabled = false; }
-};
 sync();
