@@ -30,10 +30,6 @@
 .weekly-public dialog h1{font-size:23px;margin:0 0 14px}
 .weekly-public dialog label{display:grid;gap:5px;margin:12px 0}
 .weekly-public dialog input{box-sizing:border-box;width:100%;min-height:43px;background:#231a20;color:white;border:1px solid #80616d;border-radius:8px;padding:6px 9px;font-size:16px}
-.weekly-public dialog .weekly-consent{grid-template-columns:24px 1fr;align-items:center;font-size:13px}
-.weekly-consent input[type=checkbox]{padding:0;min-height:23px;accent-color:#e8284d}
-#weeklyRegistrationError{color:#ff9bac}
-#weeklyRegistrationClose{width:100%;margin-top:8px;min-height:44px;border:0;background:transparent;color:white}
 body.weekly-admin #openAdminDrawFTB,body.weekly-admin #adminNavFTB,body.weekly-admin #adminAccountShortcutFTB,body.weekly-admin .portal-intro-ftb,body.weekly-admin #adminArea>:not(#weeklyAdmin):not(#adminAccountFTB):not(#specialTabs):not(#specialAdmin){display:none!important}
 body.weekly-admin main{max-width:670px!important;padding-bottom:30px!important}
 body.weekly-admin #adminArea:not([hidden]){display:block}
