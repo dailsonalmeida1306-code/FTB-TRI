@@ -17,7 +17,6 @@
     <span class="weekly-caption" id="weeklyCaption">NÚMERO SORTEADO</span>
     <strong id="weeklyNumber">—</strong><p id="weeklyWinner"></p>
   </section>
-  <button id="weeklyJoin" type="button" class="weekly-main-button" hidden>Inscrição semanal</button>
   <aside id="weeklyPersonalTicket" class="weekly-ticket" aria-live="polite" hidden>
     <span>Seu número da semana</span>
     <strong id="weeklyPersonalNumber"></strong>
@@ -42,17 +41,6 @@
     </section>
   </section>
 </main>
-<dialog id="weeklyRegistration" aria-labelledby="weeklyRegistrationTitle">
-  <form id="weeklyRegistrationForm">
-    <h1 id="weeklyRegistrationTitle">Inscrição semanal</h1>
-    <label>Nome <input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
-    <label>E-mail <input type="email" name="email" autocomplete="email" maxlength="254" required></label>
-    <label class="weekly-consent"><input type="checkbox" name="consent" required> Autorizo o uso dos meus dados nesta semana e a divulgação do meu nome caso eu ganhe.</label>
-    <p id="weeklyRegistrationError" role="alert"></p>
-    <button type="submit" class="weekly-main-button">Confirmar inscrição</button>
-    <button id="weeklyRegistrationClose" type="button">Voltar</button>
-  </form>
-</dialog>
 <dialog id="specialDialog" aria-labelledby="specialDialogTitle">
   <h2 id="specialDialogTitle">Treinão de Natal FTB TRI</h2>
   <form id="specialForm">
