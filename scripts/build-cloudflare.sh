@@ -24,7 +24,11 @@ PY
 test -s site/versao.json
 test -s site/_headers
 test -s site/weekly/mascot-loop.webp
-grep -q 'id="weeklyJoin"' site/index.html
+if grep -Eq 'id="weekly(Join|Registration)"' site/index.html; then
+  echo 'A inscrição semanal não deve aparecer na página pública.' >&2
+  exit 1
+fi
+grep -q 'id="specialJoin"' site/index.html
 grep -q 'id="weeklyDraw"' site/admin/index.html
 node --check site/app.js
 node --check site/athlete2027.js
