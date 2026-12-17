@@ -6,11 +6,9 @@ const headers = {
 };
 const json = (body: unknown, status = 200) => Response.json(body, { headers, status });
 const failures: Record<string, string> = {
-  registration_closed: "As inscrições abrem na quinta-feira, no horário de Belém.",
   draw_closed: "O sorteio está fechado. Consulte a data no painel.",
   draw_running: "Aguarde o fim da apresentação do sorteio atual.",
   no_participants: "Todos os inscritos disponíveis já foram sorteados.",
-  "23505": "Este e-mail já está inscrito nesta semana.",
 };
 
 Deno.serve(async request => {
@@ -26,6 +24,9 @@ Deno.serve(async request => {
     if (body.length > 2048) return json({ error: "Dados acima do limite." }, 413);
     let data;
     try { data = JSON.parse(body); } catch { return json({ error: "Dados inválidos." }, 400); }
+    if (data?.action === "register") {
+      return json({ error: "Inscrições disponíveis somente em treinos abertos pela organização." }, 410);
+    }
     const url = Deno.env.get("SUPABASE_URL");
     const service = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ||
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -38,7 +39,7 @@ Deno.serve(async request => {
         method: "POST", headers: databaseHeaders, body: JSON.stringify(args),
       });
       const payload = await response.json();
-      if (response.ok) return json(payload);
+      if (response.ok) return json({ ...payload, registration_open: false });
       const error = failures[payload.message] || failures[payload.code];
       if (error) return json({ error }, 409);
       console.error("FTB semanal RPC", name, response.status, payload.code);
@@ -46,15 +47,6 @@ Deno.serve(async request => {
     }
 
     if (data?.action === "state") return await rpc("ftb_weekly_state", {});
-    if (data?.action === "register") {
-      const name = typeof data.name === "string" ? data.name.trim() : "";
-      const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
-      if (name.length < 2 || name.length > 80 || email.length > 254 ||
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || data.consent !== true) {
-        return json({ error: "Informe nome, e-mail e confirme a autorização para o sorteio semanal." }, 400);
-      }
-      return await rpc("ftb_weekly_register", { p_name: name, p_email: email });
-    }
     if (!["admin_state", "draw"].includes(data?.action)) return json({ error: "Operação inválida." }, 400);
     if (typeof data.secret !== "string" || !/^[a-f0-9]{64}$/.test(data.secret)) {
       return json({ error: "Aparelho administrativo não autorizado." }, 403);
